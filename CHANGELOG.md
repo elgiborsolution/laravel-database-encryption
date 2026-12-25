@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - The `EncryptedAttribute` trait no longer overrides the model constructor, so attributes passed to
   `new Model([...])` are filled and other traits initialize normally.
+- `pluck()` on models using the trait returns decrypted values and keys (v1 and v2).
 - Encrypt/decrypt commands restore the encryption switch when done.
 
 ### Changed

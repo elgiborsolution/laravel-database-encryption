@@ -220,4 +220,18 @@ class EncryptedTest extends TestCase
 
         $this->assertSame('foo@bar.com', Encrypter::decrypt($legacy));
     }
+
+    #[Test]
+    public function pluck_and_value_return_decrypted_values()
+    {
+        $this->createUser('Jhon', 'jhon@doe.com');
+        $this->createUser('Ann', 'ann@doe.com');
+
+        $this->assertSame(['jhon@doe.com', 'ann@doe.com'], TestUser::query()->orderBy('id')->pluck('email')->all());
+        $this->assertSame(['jhon@doe.com', 'ann@doe.com'], TestUser::query()->orderBy('id')->pluck((new TestUser)->getTable().'.email')->all());
+        $this->assertSame(['jhon@doe.com' => 'Jhon', 'ann@doe.com' => 'Ann'], TestUser::query()->orderBy('id')->pluck('name', 'email')->all());
+        $this->assertSame([1 => 'Jhon', 2 => 'Ann'], TestUser::query()->orderBy('id')->pluck('name', 'id')->all());
+        $this->assertSame('jhon@doe.com', TestUser::query()->orderBy('id')->value('email'));
+        $this->assertSame(['1', '2'], array_map('strval', TestUser::query()->orderBy('id')->pluck('id')->all()));
+    }
 }

@@ -179,6 +179,10 @@ For example:
 By including the `EncryptedAttribute` trait, the `setAttribute()`, `getAttribute()` and `getAttributeFromArray()`
 methods provided by Eloquent are overridden to include an additional step.
 
+`Model::query()->pluck()` (values and keys) and `->value()` return decrypted values. Aliased columns
+(`pluck('email as e')`) and the base query builder (`DB::table()`, `->toBase()`) return the stored
+ciphertext.
+
 ### Searching Encrypted Fields Example:
 Searching encrypted field can be done by calling the `whereEncrypted` and `orWhereEncrypted` functions
 similar to laravel eloquent `where` and `orWhere`.

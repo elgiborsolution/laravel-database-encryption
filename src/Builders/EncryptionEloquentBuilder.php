@@ -9,6 +9,8 @@ use ESolution\DBEncryption\BlindIndexGuard;
 use ESolution\DBEncryption\Encrypter;
 use ESolution\DBEncryption\Exceptions\UnsupportedEncryptedQueryException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class EncryptionEloquentBuilder extends Builder
@@ -42,6 +44,39 @@ class EncryptionEloquentBuilder extends Builder
         }
 
         return $this->orderByRaw($this->decryptSql($column).' '.$direction, [Encrypter::getKey()]);
+    }
+
+    /**
+     * Eloquent's pluck() reads raw column values, bypassing getAttribute(): decrypt them (and keys) here.
+     * value() already goes through the model. Aliased columns ("email as e") are returned as stored.
+     */
+    public function pluck($column, $key = null)
+    {
+        $results = parent::pluck($column, $key);
+
+        if (! method_exists($this->model, 'isEncryptable')) {
+            return $results;
+        }
+
+        $valueColumn = $this->unqualified($column);
+        $keyColumn = $key === null ? null : $this->unqualified($key);
+
+        if (! $this->model->isEncryptable($valueColumn) && ($keyColumn === null || ! $this->model->isEncryptable($keyColumn))) {
+            return $results;
+        }
+
+        $decrypt = fn ($value, $column) => $column !== null && $this->model->isEncryptable($column) && ! is_null($value) && $value != ''
+            ? $this->model->decryptAttribute($value)
+            : $value;
+
+        return $results->mapWithKeys(fn ($value, $k) => [$decrypt($k, $keyColumn) => $decrypt($value, $valueColumn)]);
+    }
+
+    private function unqualified($column): string
+    {
+        $column = $column instanceof Expression ? $column->getValue($this->getGrammar()) : (string) $column;
+
+        return Str::after($column, $this->model->getTable().'.');
     }
 
     private function encryptedWhere($column, $operator, $value): array

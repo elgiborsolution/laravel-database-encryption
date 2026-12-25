@@ -220,4 +220,18 @@ class EncryptionV2Test extends TestCase
 
         $this->assertSame('plaintext', DB::table('test_users')->value('name'));
     }
+
+    #[Test]
+    public function pluck_and_value_return_decrypted_values()
+    {
+        $this->makeUser('jhon@doe.com', 'Jhon');
+        $this->makeUser('ann@doe.com', 'Ann');
+
+        $this->assertSame(['jhon@doe.com', 'ann@doe.com'], TestUserV2::query()->orderBy('id')->pluck('email')->all());
+        $this->assertSame(['jhon@doe.com', 'ann@doe.com'], TestUserV2::query()->orderBy('id')->pluck((new TestUserV2)->getTable().'.email')->all());
+        $this->assertSame(['jhon@doe.com' => 'Jhon', 'ann@doe.com' => 'Ann'], TestUserV2::query()->orderBy('id')->pluck('name', 'email')->all());
+        $this->assertSame([1 => 'Jhon', 2 => 'Ann'], TestUserV2::query()->orderBy('id')->pluck('name', 'id')->all());
+        $this->assertSame('jhon@doe.com', TestUserV2::query()->orderBy('id')->value('email'));
+        $this->assertSame(['1', '2'], array_map('strval', TestUserV2::query()->orderBy('id')->pluck('id')->all()));
+    }
 }
