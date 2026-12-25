@@ -6,39 +6,46 @@ use ESolution\DBEncryption\Providers\DBEncryptionServiceProvider;
 
 class TestCase extends \Orchestra\Testbench\TestCase
 {
-  public function setUp(): void
-  {
-    parent::setUp();
-    // additional setup
+    protected function setUp(): void
+    {
+        parent::setUp();
 
-    $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
-  }
+        $this->loadMigrationsFrom(__DIR__ . '/database/migrations');
+    }
 
-  protected function getPackageProviders($app)
-  {
-    return [
-      DBEncryptionServiceProvider::class,
-    ];
-  }
+    protected function getPackageProviders($app)
+    {
+        return [
+            DBEncryptionServiceProvider::class,
+        ];
+    }
 
-  protected function getEnvironmentSetUp($app)
-  {
-    // perform environment setup
-    $app['config']->set('database.default', 'mysql');
-    $app['config']->set('database.connections.mysql', [
-        'driver'   => 'mysql',
-        'host'  => '127.0.0.1',
-        'port'  => '3306',
-        'database' => 'test',
-        'username'   => 'root',
-        'password'   => ''
-    ]);
-  }
+    protected function getEnvironmentSetUp($app)
+    {
+        // Default: Testbench's in-memory SQLite. Set DB_CONNECTION=mysql to run the
+        // AES_DECRYPT search tests against a real MySQL server.
+        if (getenv('DB_CONNECTION') === 'mysql') {
+            $app['config']->set('database.default', 'mysql');
+            $app['config']->set('database.connections.mysql', [
+                'driver' => 'mysql',
+                'host' => getenv('DB_HOST') ?: '127.0.0.1',
+                'port' => getenv('DB_PORT') ?: '3306',
+                'database' => getenv('DB_DATABASE') ?: 'test',
+                'username' => getenv('DB_USERNAME') ?: 'root',
+                'password' => getenv('DB_PASSWORD') ?: '',
+            ]);
+        }
+    }
 
-  public function createUser($name = 'Jhon Doe', $email = 'jhon@doe.com') : TestUser
-  {
-    $user = TestUser::factory()->create(["name" => $name, "email" => $email, "password"=>"abcdef"]);
+    protected function requiresMysql(): void
+    {
+        if ($this->app['db']->connection()->getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Requires MySQL (AES_DECRYPT). Set DB_CONNECTION=mysql.');
+        }
+    }
 
-    return $user;
-  }
+    public function createUser($name = 'Jhon Doe', $email = 'jhon@doe.com'): TestUser
+    {
+        return TestUser::factory()->create(['name' => $name, 'email' => $email, 'password' => 'abcdef']);
+    }
 }

@@ -44,6 +44,7 @@ class EncryptModel extends Command
         $table = $this->model->getTable();
         $pk_id = $this->model->getKeyName();
         $total = $this->model->where('encrypted', 0)->count();
+        $previous = $this->model::$enableEncryption;
         $this->model::$enableEncryption = false;
 
         if($total > 0){
@@ -68,6 +69,8 @@ class EncryptModel extends Command
             $bar->finish();
         }
 
+        $this->model::$enableEncryption = $previous;
+
         $this->comment('Finished encryption');
     }
 
@@ -78,7 +81,7 @@ class EncryptModel extends Command
         foreach ($this->attributes as $attribute) {
             $raw = $record->getOriginal($attribute);
             // if (!str_contains($raw, $record->encrypter()->getPrefix())) {
-                $encryptedFields[$attribute] = $this->model->encryptAttribute($raw);
+                $encryptedFields += $this->model->encryptedColumns($attribute, $raw); // v2 also fills <attribute>_bidx
             // }
         }
         return $encryptedFields;

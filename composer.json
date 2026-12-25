@@ -1,39 +1,51 @@
 {
-  "name": "elgibor-solution/laravel-database-encryption",
-  "description": "Auto Encrypt and Decrypt Database through Eloquent",
-  "type": "library",
-  "license": "MIT",
-  "authors": [
-    {
-      "name": "E-Solution",
-      "email": "info@elgibor-solution.com"
-    }
-  ],
-  "require": {},
-  "autoload": {
-    "psr-4": {
-      "ESolution\\DBEncryption\\": "src"
-    }
-  },
-  "autoload-dev": {
-    "psr-4": {
-        "ESolution\\DBEncryption\\Tests\\": "tests",
-        "ESolution\\DBEncryption\\Tests\\Database\\Factories\\": "tests/database/factories"
-    }
-  },
-  "require-dev": {
-    "orchestra/testbench": "^6.0",
-    "phpunit/phpunit": "^9.4"
-  },
-  "extra": {
-    "laravel": {
-        "providers": [
-            "ESolution\\DBEncryption\\Providers\\DBEncryptionServiceProvider"
-        ]
-    }
-  },
-  "scripts": {
-    "test": "vendor/bin/phpunit",
-    "test-f": "vendor/bin/phpunit --filter"
-  }
+    "name": "elgibor-solution/laravel-database-encryption",
+    "description": "Auto Encrypt and Decrypt Database through Eloquent",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "E-Solution",
+            "email": "info@elgibor-solution.com"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "illuminate/console": "^12.0|^13.0",
+        "illuminate/contracts": "^12.0|^13.0",
+        "illuminate/database": "^12.0|^13.0",
+        "illuminate/support": "^12.0|^13.0",
+        "illuminate/validation": "^12.0|^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "ESolution\\DBEncryption\\": "src"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ESolution\\DBEncryption\\Tests\\": "tests",
+            "ESolution\\DBEncryption\\Tests\\Database\\Factories\\": "tests/database/factories"
+        }
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0|^11.0",
+        "phpunit/phpunit": "^11.5|^12.0"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "ESolution\\DBEncryption\\Providers\\DBEncryptionServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test-f": "phpunit --filter"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
 }
