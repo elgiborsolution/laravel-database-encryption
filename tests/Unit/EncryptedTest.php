@@ -2,17 +2,19 @@
 
 namespace ESolution\DBEncryption\Tests;
 
+use ESolution\DBEncryption\Encrypter;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Encryption\EncryptException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 
 class EncryptedTest extends TestCase
 {
 
     use RefreshDatabase;
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_if_encryption_decoding_is_working()
     {
         $name = 'Jhon';
@@ -24,9 +26,7 @@ class EncryptedTest extends TestCase
         $this->assertEquals($user->name, $name);
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_if_encryption_encoding_is_working()
     {
         $name = 'Jhon';
@@ -40,9 +40,7 @@ class EncryptedTest extends TestCase
     }
 
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_encrypt_model_commands_encrypt_existing_records()
     {
         TestUser::$enableEncryption = false;
@@ -59,11 +57,10 @@ class EncryptedTest extends TestCase
     }
 
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_where_in_query_builder_is_working()
     {
+        $this->requiresMysql();
         $email = 'example@email.com';
         $this->createUser('Jhon Doe', $email);
 
@@ -72,11 +69,10 @@ class EncryptedTest extends TestCase
         $this->assertNotNull($user);
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_assert_that_where_does_not_retrieve_a_user_with_incorrect_email()
     {
+        $this->requiresMysql();
         $this->createUser();
 
         $user = TestUser::whereEncrypted('email', '=', 'non_existing@email.com')->first();
@@ -85,11 +81,10 @@ class EncryptedTest extends TestCase
     }
 
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_validation_rule_exists_when_record_exists_is_working()
     {
+        $this->requiresMysql();
         $email = 'example@email.com';
 
         $this->createUser('Jhon Doe', $email);
@@ -99,11 +94,10 @@ class EncryptedTest extends TestCase
         $this->assertFalse($validator->fails());
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_validation_rule_exists_when_record_does_not_exists_is_working()
     {
+        $this->requiresMysql();
         $this->createUser();
 
         $validator = validator(
@@ -115,11 +109,10 @@ class EncryptedTest extends TestCase
     }
 
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_validation_rule_unique_when_record_exists_is_working()
     {
+        $this->requiresMysql();
         $email = 'example@email.com';
 
         $this->createUser('Jhon Doe', $email);
@@ -129,11 +122,10 @@ class EncryptedTest extends TestCase
         $this->assertTrue($validator->fails());
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_validation_rule_unique_when_record_does_not_exists_is_working()
     {
+        $this->requiresMysql();
         $this->createUser();
 
         $validator = validator(
@@ -144,9 +136,7 @@ class EncryptedTest extends TestCase
         $this->assertFalse($validator->fails());
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_tests_that_empty_values_are_not_encrypted()
     {
         $user = $this->createUser(null, 'example@email.com');
@@ -157,9 +147,7 @@ class EncryptedTest extends TestCase
     }
 
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_decrypt_command_is_working()
     {
         TestUser::$enableEncryption = false;
@@ -177,25 +165,59 @@ class EncryptedTest extends TestCase
         TestUser::$enableEncryption = true;
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_where_query_is_working_with_non_lowercase_values()
     {
+        $this->requiresMysql();
         $this->createUser();
         $this->assertNotNull(TestUser::whereEncrypted('email', '=', 'JhOn@DoE.cOm')->first());
     }
 
-    /**
-     * @test
-     */
+    #[Test]
     public function it_test_that_whereencrypted_can_handle_single_quote()
     {
+        $this->requiresMysql();
         $email = "JhOn@DoE.cOm'";
         $name = "Single's";
         $this->createUser($name, $email);
         $query = TestUser::whereEncrypted('email', $email)->orWhereEncrypted('name', $name)->first();
 
         $this->assertNotNull($query);
+    }
+
+    #[Test]
+    public function it_fills_attributes_passed_to_the_constructor()
+    {
+        $user = new TestUser(['name' => 'Jane', 'email' => 'jane@doe.com']);
+
+        $this->assertSame('Jane', $user->name);
+        $this->assertSame(Encrypter::encrypt('jane@doe.com'), $user->getAttributes()['email']);
+    }
+
+    #[Test]
+    public function it_throws_instead_of_returning_garbage_when_decryption_fails()
+    {
+        DB::table('test_users')->insert(['name' => 'not-ciphertext', 'email' => 'x', 'password' => 'x']);
+
+        $this->expectException(DecryptException::class);
+        TestUser::first()->name;
+    }
+
+    #[Test]
+    public function it_throws_instead_of_storing_plaintext_when_no_key_is_configured()
+    {
+        config(['laravelDatabaseEncryption.encrypt_key' => null]);
+
+        $this->expectException(EncryptException::class);
+        new TestUser(['name' => 'secret']);
+    }
+
+    #[Test]
+    public function it_still_decrypts_ciphertext_written_by_previous_versions()
+    {
+        // aes-128-ecb, key = substr(sha256(APP_KEY), 0, 16): the v1 on-disk format.
+        $legacy = openssl_encrypt('foo@bar.com', 'aes-128-ecb', substr(hash('sha256', config('laravelDatabaseEncryption.encrypt_key')), 0, 16), 0, '');
+
+        $this->assertSame('foo@bar.com', Encrypter::decrypt($legacy));
     }
 }

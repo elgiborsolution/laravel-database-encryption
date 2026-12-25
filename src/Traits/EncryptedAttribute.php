@@ -10,11 +10,11 @@ use ESolution\DBEncryption\Encrypter;
 
 trait EncryptedAttribute {
 
+    /**
+     * Runtime switch (used by the encrypt/decrypt commands). Encryption is active
+     * only when this AND config('laravelDatabaseEncryption.enable_encryption') are true.
+     */
     public static $enableEncryption = true;
-
-    function __construct() {
-      self::$enableEncryption = config('laravelDatabaseEncryption.enable_encryption');
-    }
 
      /**
      * @param $key
@@ -22,11 +22,9 @@ trait EncryptedAttribute {
      */
     public function isEncryptable($key)
     {
-        if(self::$enableEncryption){
-            return in_array($key, $this->encryptable);
-        }
-
-        return false;
+        return static::$enableEncryption
+            && config('laravelDatabaseEncryption.enable_encryption', true)
+            && in_array($key, $this->getEncryptableAttributes(), true);
     }
 
     /**
@@ -34,7 +32,7 @@ trait EncryptedAttribute {
      */
     public function getEncryptableAttributes()
     {
-        return $this->encryptable;
+        return $this->encryptable ?? [];
     }
 
     public function getAttribute($key)
@@ -42,9 +40,7 @@ trait EncryptedAttribute {
       $value = parent::getAttribute($key);
       if ($this->isEncryptable($key) && (!is_null($value) && $value != ''))
       {
-        try {
-          $value = Encrypter::decrypt($value);
-        } catch (\Exception $th) {}
+        $value = Encrypter::decrypt($value);
       }
       return $value;
     }
@@ -53,9 +49,7 @@ trait EncryptedAttribute {
     {
       if ($this->isEncryptable($key) && (!is_null($value) && $value != ''))
       {
-        try {
-          $value = Encrypter::encrypt($value);
-        } catch (\Exception $th) {}
+        $value = Encrypter::encrypt($value);
       }
       return parent::setAttribute($key, $value);
     }
@@ -68,10 +62,7 @@ trait EncryptedAttribute {
           {
             if ($this->isEncryptable($key) && (!is_null($value)) && $value != '')
             {
-              $attributes[$key] = $value;
-              try {
-                $attributes[$key] = Encrypter::decrypt($value);
-              } catch (\Exception $th) {}
+              $attributes[$key] = Encrypter::decrypt($value);
             }
           }
         }

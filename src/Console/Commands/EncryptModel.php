@@ -44,6 +44,7 @@ class EncryptModel extends Command
         $table = $this->model->getTable();
         $pk_id = $this->model->getKeyName();
         $total = $this->model->where('encrypted', 0)->count();
+        $previous = $this->model::$enableEncryption;
         $this->model::$enableEncryption = false;
 
         if($total > 0){
@@ -67,6 +68,8 @@ class EncryptModel extends Command
 
             $bar->finish();
         }
+
+        $this->model::$enableEncryption = $previous;
 
         $this->comment('Finished encryption');
     }

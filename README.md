@@ -3,7 +3,7 @@
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/elgibor-solution/laravel-database-encryption.svg?style=flat-square)](https://packagist.org/packages/elgibor-solution/laravel-database-encryption) 
 [![MIT Licensed](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE.md) 
-[![Build Status](https://travis-ci.com/elgibor-solution/laravel-database-encryption.svg?branch=main)](https://travis-ci.com/elgibor-solution/laravel-database-encryption) 
+[![CI](https://github.com/elgiborsolution/laravel-database-encryption/actions/workflows/ci.yml/badge.svg)](https://github.com/elgiborsolution/laravel-database-encryption/actions/workflows/ci.yml) 
 [![Total Downloads](https://img.shields.io/packagist/dt/elgibor-solution/laravel-database-encryption.svg?style=flat-square)](https://packagist.org/packages/elgibor-solution/laravel-database-encryption)
 
 
@@ -19,8 +19,38 @@
 
 ## Requirements
 
-* Laravel: >= 5
-* PHP: >= 7.3
+* Laravel: 12.x or 13.x (use 1.x for older Laravel versions)
+* PHP: >= 8.2
+* MySQL 5.7+/8.x (or MariaDB with `FROM_BASE64`/`AES_DECRYPT`) for `whereEncrypted`,
+  `orWhereEncrypted`, `orderByEncrypted`, `unique_encrypted` and `exists_encrypted`.
+  Plain encrypt/decrypt of attributes works on any database.
+
+## Security notice
+
+Read this before choosing this package for a new project.
+
+* **Deterministic encryption.** Values are encrypted with AES-128-ECB and no IV so that MySQL
+  can decrypt them in SQL for searching. The same plaintext always produces the same ciphertext,
+  so anyone with read access to the table can see which rows share a value (and ECB leaks
+  repeated 16-byte blocks). There is no integrity check (no MAC): ciphertext can be tampered with
+  undetected.
+* **Weak key derivation.** The AES key is the first 16 hex characters of `sha256(encrypt_key)`
+  (64 bits of key material). It is kept only so existing data stays readable.
+* **Key in queries.** Search queries need the key inside MySQL. Since 2.0 it is passed as a bound
+  parameter, never written into the SQL text, but with PDO's default emulated prepares it is still
+  part of the statement the server receives. Do not enable the MySQL general log / slow log with
+  full statements on databases that use the search helpers, and do not log query bindings.
+* **Recommendation for new projects:** use Laravel's built-in
+  [`encrypted` cast](https://laravel.com/docs/eloquent-mutators#encrypted-casting)
+  (AES-256-CBC + MAC, random IV) and, for lookups/uniqueness, a separate *blind index* column holding
+  `hash_hmac('sha256', normalized_value, $separateKey)` with a normal index on it.
+
+All table/column names given to the search helpers and validation rules must match
+`^[A-Za-z_][A-Za-z0-9_.]*$`, operators must be one of `=`, `!=`, `<>`, `like`, `not like`, and the
+sort direction must be `asc` or `desc`; anything else throws `InvalidArgumentException`. Values and
+the key are always bound.
+
+This package registers no routes, so it defines no permissions.
 
 ## Schema Requirements
 
@@ -40,19 +70,12 @@ Via Composer command line:
 $ composer require elgibor-solution/laravel-database-encryption
 ```
 
-### Step 2: Add ServiceProvider to your app/config.php file (Laravel 5.4 or below)
-Add the service provider to the providers array in the config/app.php config file as follows:
-```php
-    'providers' => [
-        ...
-        \ESolution\DBEncryption\Providers\DBEncryptionServiceProvider::class,
-    ],
-```
+The service provider is auto-discovered.
 
 ## Usage
 
 Use the `EncryptedAttribute` trait in any Eloquent model that you wish to apply encryption
-to and define a `protected $encrypted` array containing a list of the attributes to encrypt.
+to and define a `protected $encryptable` array containing a list of the attributes to encrypt.
 
 For example:
 
@@ -118,6 +141,23 @@ php artisan encryptable:decryptModel 'App\User'
       $validator = validator(['email'=>'foo@bar.com'], ['email'=>'exists_encrypted:users,email']);
       $validator = validator(['email'=>'foo@bar.com'], ['email'=>'unique_encrypted:users,email']);
     ```
+
+## Upgrading
+
+### From 1.x to 2.0
+
+* Requires PHP 8.2+ and Laravel 12 or 13.
+* Stored data is unchanged: 2.0 reads and writes the same ciphertext as 1.x. No data migration needed.
+* Encryption/decryption failures now throw (`Illuminate\Contracts\Encryption\EncryptException` /
+  `DecryptException`) instead of silently storing or returning a wrong value. Reading a plaintext
+  value from an `$encryptable` column now throws: run `php artisan encryptable:encryptModel` on
+  legacy tables first.
+* A missing `encrypt_key` (defaults to `APP_KEY`) now throws instead of encrypting with an empty key.
+* The trait no longer defines a constructor, so `new Model([...])`, `fill()` and other traits'
+  initializers work. `config('laravelDatabaseEncryption.enable_encryption')` is read on each access.
+* `whereEncrypted`/`orWhereEncrypted` only accept `=`, `!=`, `<>`, `like`, `not like`;
+  `orderByEncrypted` only `asc`/`desc`; column/table names must be plain identifiers
+  (`table.column` is allowed and is now quoted as two identifiers).
 
 ## Frequently Asked Question
 #### Can I search encrypted data?

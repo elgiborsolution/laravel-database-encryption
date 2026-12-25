@@ -4,36 +4,53 @@
  *
  */
 namespace ESolution\DBEncryption\Builders;
+
+use ESolution\DBEncryption\Encrypter;
 use Illuminate\Database\Eloquent\Builder;
+use InvalidArgumentException;
 
 class EncryptionEloquentBuilder extends Builder
 {
+    private const OPERATORS = ['=', '!=', '<>', 'like', 'not like'];
+
     public function whereEncrypted($param1, $param2, $param3 = null)
     {
-      $filter            = new \stdClass();
-      $filter->field     = $param1;
-      $filter->operation = isset($param3) ? $param2 : '=';
-      $filter->value     = isset($param3) ? $param3 : $param2;
-
-      $salt = substr(hash('sha256', config('laravelDatabaseEncryption.encrypt_key')), 0, 16);
-
-      return self::whereRaw("CONVERT(AES_DECRYPT(FROM_BASE64(`{$filter->field}`), '{$salt}') USING utf8mb4) {$filter->operation} ? ", [$filter->value]);
+        return $this->whereRaw(...$this->encryptedWhere($param1, $param2, $param3));
     }
 
     public function orWhereEncrypted($param1, $param2, $param3 = null)
     {
-      $filter            = new \stdClass();
-      $filter->field     = $param1;
-      $filter->operation = isset($param3) ? $param2 : '=';
-      $filter->value     = isset($param3) ? $param3 : $param2;
-
-      $salt = substr(hash('sha256', config('laravelDatabaseEncryption.encrypt_key')), 0, 16);
-
-      return self::orWhereRaw("CONVERT(AES_DECRYPT(FROM_BASE64(`{$filter->field}`), '{$salt}') USING utf8mb4) {$filter->operation} ? ", [$filter->value]);
+        return $this->orWhereRaw(...$this->encryptedWhere($param1, $param2, $param3));
     }
 
-    public function orderByEncrypted($column, $direction = 'asc') {
-        $salt = substr(hash('sha256', config('laravelDatabaseEncryption.encrypt_key')), 0, 16);
-        return self::orderByRaw("CONVERT(AES_DECRYPT(FROM_bASE64(`{$column}`), '{$salt}') USING utf8mb4) {$direction}");
+    public function orderByEncrypted($column, $direction = 'asc')
+    {
+        $direction = strtolower((string) $direction);
+
+        if (! in_array($direction, ['asc', 'desc'], true)) {
+            throw new InvalidArgumentException('Order direction must be "asc" or "desc".');
+        }
+
+        return $this->orderByRaw($this->decryptSql($column).' '.$direction, [Encrypter::getKey()]);
+    }
+
+    private function encryptedWhere($column, $operator, $value): array
+    {
+        if ($value === null) { // two-argument form: (column, value)
+            [$operator, $value] = ['=', $operator];
+        }
+
+        $operator = strtolower(trim((string) $operator));
+
+        if (! in_array($operator, self::OPERATORS, true)) {
+            throw new InvalidArgumentException("Invalid operator [{$operator}].");
+        }
+
+        return [$this->decryptSql($column)." {$operator} ?", [Encrypter::getKey(), $value]];
+    }
+
+    private function decryptSql($column): string
+    {
+        return Encrypter::decryptSql($this->query->getGrammar(), (string) $column);
     }
 }

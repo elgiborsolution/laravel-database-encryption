@@ -6,3 +6,6 @@ src/Console/.DS_Store
 src/Console/Commands/.DS_Store
 src/Traits/.DS_Store
 src/Providers/.DS_Store
+composer.lock
+.phpunit.result.cache
+.phpunit.cache

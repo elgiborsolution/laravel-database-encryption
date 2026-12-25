@@ -11,6 +11,7 @@ use Illuminate\Support\ServiceProvider;
 
 use ESolution\DBEncryption\Console\Commands\EncryptModel;
 use ESolution\DBEncryption\Console\Commands\DecryptModel;
+use ESolution\DBEncryption\Encrypter;
 
 class DBEncryptionServiceProvider extends ServiceProvider
 {
@@ -53,56 +54,47 @@ class DBEncryptionServiceProvider extends ServiceProvider
 
     private function bootValidators()
     {
-
+        // unique_encrypted:table,column[,ignore_id[,filter_column,filter_value]]
         Validator::extend('unique_encrypted', function ($attribute, $value, $parameters, $validator) {
+            $data = $this->encryptedQuery($parameters[0], $parameters[1], $value);
 
-            // Initialize
-            $salt = substr(hash('sha256', config('laravelDatabaseEncryption.encrypt_key')), 0, 16);
-
-            $withFilter = count($parameters) > 3 ? true : false;
-
-            $ignore_id = isset($parameters[2]) ? $parameters[2] : '';
-
-            // Check using normal checker
-            $data = DB::table($parameters[0])->whereRaw("CONVERT(AES_DECRYPT(FROM_BASE64(`{$parameters[1]}`), '{$salt}') USING utf8mb4) = '{$value}' ");
-            $data = $ignore_id != '' ? $data->where('id','!=',$ignore_id) : $data;
-
-            if ($withFilter) {
-                $data->where($parameters[3], $parameters[4]);
+            if (isset($parameters[2]) && $parameters[2] !== '') {
+                $data->where('id', '!=', $parameters[2]);
             }
 
-            if($data->first()){
-                return false;
+            if (count($parameters) > 3) {
+                $data->where(Encrypter::identifier($parameters[3]), $parameters[4] ?? null);
             }
 
-            return true;
+            return ! $data->exists();
         });
 
+        // exists_encrypted:table,column[,filter_column,filter_value[,ignore_id]] or table,column,ignore_id
         Validator::extend('exists_encrypted', function ($attribute, $value, $parameters, $validator) {
+            $withFilter = count($parameters) > 3;
+            $ignoreId = $withFilter ? ($parameters[4] ?? '') : ($parameters[2] ?? '');
 
-            // Initialize
-            $salt = substr(hash('sha256', config('laravelDatabaseEncryption.encrypt_key')), 0, 16);
+            $data = $this->encryptedQuery($parameters[0], $parameters[1], $value);
 
-            $withFilter = count($parameters) > 3 ? true : false;
-            if(!$withFilter){
-                $ignore_id = isset($parameters[2]) ? $parameters[2] : '';
-            }else{
-                $ignore_id = isset($parameters[4]) ? $parameters[4] : '';
+            if ($ignoreId !== '') {
+                $data->where('id', '!=', $ignoreId);
             }
-
-            // Check using normal checker
-            $data = DB::table($parameters[0])->whereRaw("CONVERT(AES_DECRYPT(FROM_BASE64(`{$parameters[1]}`), '{$salt}') USING utf8mb4) = '{$value}' ");
-            $data = $ignore_id != '' ? $data->where('id','!=',$ignore_id) : $data;
 
             if ($withFilter) {
-                $data->where($parameters[2], $parameters[3]);
+                $data->where(Encrypter::identifier($parameters[2]), $parameters[3]);
             }
 
-            if ($data->first()) {
-                return true;
-            }
-
-            return false;
+            return $data->exists();
         });
+    }
+
+    private function encryptedQuery($table, $column, $value)
+    {
+        $query = DB::table(Encrypter::identifier((string) $table));
+
+        return $query->whereRaw(
+            Encrypter::decryptSql($query->getGrammar(), (string) $column).' = ?',
+            [Encrypter::getKey(), $value]
+        );
     }
 }
