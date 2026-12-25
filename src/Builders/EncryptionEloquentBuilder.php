@@ -6,6 +6,7 @@
 namespace ESolution\DBEncryption\Builders;
 
 use ESolution\DBEncryption\Encrypter;
+use ESolution\DBEncryption\Exceptions\UnsupportedEncryptedQueryException;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
@@ -15,12 +16,16 @@ class EncryptionEloquentBuilder extends Builder
 
     public function whereEncrypted($param1, $param2, $param3 = null)
     {
-        return $this->whereRaw(...$this->encryptedWhere($param1, $param2, $param3));
+        $where = $this->encryptedWhere($param1, $param2, $param3);
+
+        return $this->usesBlindIndex() ? $this->where(...$where) : $this->whereRaw(...$where);
     }
 
     public function orWhereEncrypted($param1, $param2, $param3 = null)
     {
-        return $this->orWhereRaw(...$this->encryptedWhere($param1, $param2, $param3));
+        $where = $this->encryptedWhere($param1, $param2, $param3);
+
+        return $this->usesBlindIndex() ? $this->orWhere(...$where) : $this->orWhereRaw(...$where);
     }
 
     public function orderByEncrypted($column, $direction = 'asc')
@@ -29,6 +34,10 @@ class EncryptionEloquentBuilder extends Builder
 
         if (! in_array($direction, ['asc', 'desc'], true)) {
             throw new InvalidArgumentException('Order direction must be "asc" or "desc".');
+        }
+
+        if ($this->usesBlindIndex()) {
+            throw new UnsupportedEncryptedQueryException('orderByEncrypted() is not supported for encryption v2 attributes.');
         }
 
         return $this->orderByRaw($this->decryptSql($column).' '.$direction, [Encrypter::getKey()]);
@@ -46,7 +55,20 @@ class EncryptionEloquentBuilder extends Builder
             throw new InvalidArgumentException("Invalid operator [{$operator}].");
         }
 
-        return [$this->decryptSql($column)." {$operator} ?", [Encrypter::getKey(), $value]];
+        if (! $this->usesBlindIndex()) {
+            return [$this->decryptSql($column)." {$operator} ?", [Encrypter::getKey(), $value]];
+        }
+
+        if (str_contains($operator, 'like')) {
+            throw new UnsupportedEncryptedQueryException('LIKE / partial search is not supported for encryption v2 attributes (blind index supports =, !=, <> only).');
+        }
+
+        return [Encrypter::identifier((string) $column).'_bidx', $operator, $this->model->blindIndex($column, $value)];
+    }
+
+    private function usesBlindIndex(): bool
+    {
+        return method_exists($this->model, 'getEncryptionVersion') && $this->model->getEncryptionVersion() >= 2;
     }
 
     private function decryptSql($column): string

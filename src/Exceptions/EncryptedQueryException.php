@@ -18,7 +18,11 @@ class EncryptedQueryException extends RuntimeException
      */
     public static function redact(QueryException $e): QueryException|self
     {
-        $key = Encrypter::getKey();
+        try {
+            $key = Encrypter::getKey();
+        } catch (\Throwable) {
+            return $e; // no v1 key configured, nothing to redact
+        }
 
         if (! str_contains($e->getMessage(), $key)) {
             return $e;

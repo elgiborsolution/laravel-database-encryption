@@ -21,13 +21,74 @@
 
 * Laravel: 12.x or 13.x (use 1.x for older Laravel versions)
 * PHP: >= 8.2
-* MySQL 5.7+/8.x (or MariaDB with `FROM_BASE64`/`AES_DECRYPT`) for `whereEncrypted`,
+* Encryption v2 (recommended): any database Laravel supports.
+* Encryption v1 (legacy): MySQL 5.7+/8.x (or MariaDB with `FROM_BASE64`/`AES_DECRYPT`) for `whereEncrypted`,
   `orWhereEncrypted`, `orderByEncrypted`, `unique_encrypted` and `exists_encrypted`.
-  Plain encrypt/decrypt of attributes works on any database.
 
-## Security notice
+## Encryption versions
 
-Read this before choosing this package for a new project.
+| | v2 (recommended) | v1 (legacy, default for compatibility) |
+|---|---|---|
+| Ciphertext | Laravel `Crypt` with `APP_KEY` (AES-256-CBC + MAC, random IV) | AES-128-ECB, no IV, no MAC |
+| Search | `<column>_bidx` HMAC-SHA256 blind index: `=`, `!=`, `<>` | MySQL `AES_DECRYPT` in SQL: `=`, `!=`, `<>`, `like`, `not like`, `orderByEncrypted` |
+| Databases | any | MySQL / MariaDB |
+
+**New projects should use v2.** v1 stays the default only so existing installs keep working
+unchanged; see the security notice below.
+
+### Enabling v2
+
+1. Generate a dedicated blind index key (different from `APP_KEY`) and set the default version:
+
+   ```bash
+   php -r "echo 'DB_ENCRYPTION_INDEX_KEY=base64:'.base64_encode(random_bytes(32)).PHP_EOL;" >> .env
+   echo "DB_ENCRYPTION_VERSION=2" >> .env
+   ```
+
+   Or opt in per model with `protected $encryptionVersion = 2;` (overrides the config default).
+
+2. Each encrypted attribute needs a `TEXT` column plus a `<attribute>_bidx` column:
+
+   ```php
+   $table->text('email');
+   $table->string('email_bidx', 64)->nullable()->unique(); // ->index() if not unique
+   ```
+
+3. Query and validate as before. `like` / `not like` and `orderByEncrypted()` throw
+   `ESolution\DBEncryption\Exceptions\UnsupportedEncryptedQueryException` in v2. Ordering and partial
+   matching on ciphertext are not possible.
+
+   ```php
+   User::whereEncrypted('email', $request->email)->first();
+   // Pass the model class (not the table) so the model's version and normalization are used:
+   'email' => 'unique_encrypted:'.User::class.',email,'.$user->id,
+   ```
+
+Blind index values are normalized with `trim()` + `mb_strtolower()`, so equality is
+case-insensitive. Override `normalizeForBlindIndex($key, $value)` on the model for case-sensitive
+values such as tokens. A blind index still reveals which rows share a value. Use it only on columns
+you need to look up. Rotating `DB_ENCRYPTION_INDEX_KEY` invalidates every index; rotating `APP_KEY`
+works through Laravel's `APP_PREVIOUS_KEYS`.
+
+### Migrating existing v1 data to v2
+
+1. Deploy with `protected $encryptionVersion = 2;` on the model. v2 models still read v1 rows, and
+   new writes are v2. Searches only find rows that have a blind index, so run step 2 right away.
+2. Run the migration. It adds missing `_bidx` columns, then re-encrypts and indexes rows in chunks.
+   It is idempotent: only rows without a blind index are touched, so re-run it to resume after an
+   interruption. It stops on a value that decrypts under neither format, without overwriting it.
+
+   ```bash
+   php artisan encryptable:migrateToV2 "App\Models\User" --chunk=500
+   ```
+
+   Make sure the encrypted columns are `TEXT` first: v2 ciphertext is longer than v1.
+
+Plaintext tables can be encrypted straight to v2 with `encryptable:encryptModel` once the model is on v2.
+
+## Security notice (v1)
+
+Read this before using v1.
 
 * **Deterministic encryption.** Values are encrypted with AES-128-ECB and no IV so that MySQL
   can decrypt them in SQL for searching. The same plaintext always produces the same ciphertext,
@@ -44,10 +105,8 @@ Read this before choosing this package for a new project.
   `ESolution\DBEncryption\Exceptions\EncryptedQueryException`, and the package maps
   key-bearing `QueryException`s in Laravel's exception handler before they are logged or rendered.
   Tools that log *every* query with bindings (Telescope query watcher, Debugbar) will still see the key.
-* **Recommendation for new projects:** use Laravel's built-in
-  [`encrypted` cast](https://laravel.com/docs/eloquent-mutators#encrypted-casting)
-  (AES-256-CBC + MAC, random IV) and, for lookups/uniqueness, a separate *blind index* column holding
-  `hash_hmac('sha256', normalized_value, $separateKey)` with a normal index on it.
+* **Recommendation:** use encryption v2 (above). It uses Laravel's authenticated encryption plus an
+  HMAC blind index, and nothing secret goes into SQL.
 
 All table/column names given to the search helpers and validation rules must match
 `^[A-Za-z_][A-Za-z0-9_.]*$`, operators must be one of `=`, `!=`, `<>`, `like`, `not like`, and the
@@ -149,6 +208,9 @@ php artisan encryptable:decryptModel 'App\User'
 ## Upgrading
 
 ### From 1.x to 2.0
+
+Existing models stay on v1 unless you opt in. Moving to v2 is optional and described in
+"Migrating existing v1 data to v2".
 
 * Requires PHP 8.2+ and Laravel 12 or 13.
 * Stored data is unchanged: 2.0 reads and writes the same ciphertext as 1.x. No data migration needed.

@@ -81,7 +81,7 @@ class EncryptModel extends Command
         foreach ($this->attributes as $attribute) {
             $raw = $record->getOriginal($attribute);
             // if (!str_contains($raw, $record->encrypter()->getPrefix())) {
-                $encryptedFields[$attribute] = $this->model->encryptAttribute($raw);
+                $encryptedFields += $this->model->encryptedColumns($attribute, $raw); // v2 also fills <attribute>_bidx
             // }
         }
         return $encryptedFields;

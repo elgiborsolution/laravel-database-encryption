@@ -86,6 +86,33 @@ class Encrypter
         return substr(hash('sha256', $key), 0, 16);
     }
 
+    /**
+     * v2 blind index: HMAC-SHA256 of an already-normalized value with the dedicated index key.
+     */
+    public static function blindIndex(string $normalized): string
+    {
+        $key = (string) config('laravelDatabaseEncryption.index_key');
+
+        if (str_starts_with($key, 'base64:')) {
+            $key = (string) base64_decode(substr($key, 7), true);
+        }
+
+        if (strlen($key) < 32) {
+            throw new EncryptException('Encryption v2 needs laravelDatabaseEncryption.index_key (DB_ENCRYPTION_INDEX_KEY) of at least 32 bytes.');
+        }
+
+        return hash_hmac('sha256', $normalized, $key);
+    }
+
+    /**
+     * Default blind index normalization: trimmed, lower-cased (case-insensitive equality,
+     * like v1 under MySQL's default collation). Models may override normalizeForBlindIndex().
+     */
+    public static function normalize($value): string
+    {
+        return mb_strtolower(trim((string) $value));
+    }
+
     private static function method(): string
     {
         return config('laravelDatabaseEncryption.encrypt_method', 'aes-128-ecb');

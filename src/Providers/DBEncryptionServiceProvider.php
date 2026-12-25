@@ -11,6 +11,7 @@ use Illuminate\Support\ServiceProvider;
 
 use ESolution\DBEncryption\Console\Commands\EncryptModel;
 use ESolution\DBEncryption\Console\Commands\DecryptModel;
+use ESolution\DBEncryption\Console\Commands\MigrateModelToV2;
 use ESolution\DBEncryption\Encrypter;
 use ESolution\DBEncryption\Exceptions\EncryptedQueryException;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -47,7 +48,8 @@ class DBEncryptionServiceProvider extends ServiceProvider
 
             $this->commands([
                 EncryptModel::class,
-                DecryptModel::class
+                DecryptModel::class,
+                MigrateModelToV2::class,
             ]);
         }
     }
@@ -65,6 +67,8 @@ class DBEncryptionServiceProvider extends ServiceProvider
 
     private function bootValidators()
     {
+        // The first parameter may also be a model class using EncryptedAttribute (needed to pick up
+        // a per-model $encryptionVersion / normalizeForBlindIndex()); a plain table uses the config version.
         // unique_encrypted:table,column[,ignore_id[,filter_column,filter_value]]
         Validator::extend('unique_encrypted', function ($attribute, $value, $parameters, $validator) {
             if (! is_scalar($value)) {
@@ -118,7 +122,22 @@ class DBEncryptionServiceProvider extends ServiceProvider
 
     private function encryptedQuery($table, $column, $value)
     {
-        $query = DB::table(Encrypter::identifier((string) $table));
+        $table = (string) $table;
+        $model = str_contains($table, '\\') && class_exists($table) && method_exists($table, 'getEncryptionVersion')
+            ? new $table
+            : null;
+
+        $query = $model
+            ? $model->getConnection()->table($model->getTable())
+            : DB::table(Encrypter::identifier($table));
+
+        if (($model ? $model->getEncryptionVersion() : (int) config('laravelDatabaseEncryption.version', 1)) >= 2) {
+            $column = Encrypter::identifier((string) $column);
+
+            return $query->where($column.'_bidx', $model
+                ? $model->blindIndex($column, $value)
+                : Encrypter::blindIndex(Encrypter::normalize($value)));
+        }
 
         return $query->whereRaw(
             Encrypter::decryptSql($query->getGrammar(), (string) $column).' = ?',

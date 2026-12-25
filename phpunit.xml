@@ -16,5 +16,6 @@
   </source>
   <php>
     <env name="APP_KEY" value="base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10="/>
+    <env name="DB_ENCRYPTION_INDEX_KEY" value="base64:q0b0bgM2GRbzNeSdvxmd7tzv9K8FrqMvdj4Dce+OqUg="/>
   </php>
 </phpunit>

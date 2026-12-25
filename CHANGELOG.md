@@ -32,4 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - GitHub Actions CI replaces Travis.
 
 ### Added
+- Opt-in encryption v2 (`DB_ENCRYPTION_VERSION=2` or `protected $encryptionVersion = 2;`): values are
+  stored with Laravel `Crypt` and a `<column>_bidx` HMAC-SHA256 blind index (dedicated
+  `DB_ENCRYPTION_INDEX_KEY`). `whereEncrypted`, `orWhereEncrypted`, `unique_encrypted` and
+  `exists_encrypted` use the index on any database. `like` and `orderByEncrypted` throw
+  `UnsupportedEncryptedQueryException`. The rules accept a model class as their first parameter.
+- `encryptable:migrateToV2 {model} {--chunk=}`: adds blind index columns and re-encrypts v1 rows in
+  chunks. It is idempotent and resumable. v2 models read not-yet-migrated v1 rows.
 - MIT `LICENSE.md`.
