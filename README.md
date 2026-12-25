@@ -38,7 +38,8 @@ unchanged; see the security notice below.
 
 ### Enabling v2
 
-1. Generate a dedicated blind index key (different from `APP_KEY`) and set the default version:
+1. Generate a dedicated blind index key and set the default version. The package refuses an index
+   key equal to `APP_KEY` or the v1 key:
 
    ```bash
    php -r "echo 'DB_ENCRYPTION_INDEX_KEY=base64:'.base64_encode(random_bytes(32)).PHP_EOL;" >> .env
@@ -60,21 +61,36 @@ unchanged; see the security notice below.
 
    ```php
    User::whereEncrypted('email', $request->email)->first();
-   // Pass the model class (not the table) so the model's version and normalization are used:
+   // Recommended: pass the model class so its version and normalization are used.
    'email' => 'unique_encrypted:'.User::class.',email,'.$user->id,
    ```
 
+   With the table-name form (`unique_encrypted:users,email`), v2 is detected from the presence of
+   the `email_bidx` column, using the default normalization.
+
+   As in SQL (and v1), `!=` / `<>` never match rows where the attribute is `NULL`.
+
 Blind index values are normalized with `trim()` + `mb_strtolower()`, so equality is
 case-insensitive. Override `normalizeForBlindIndex($key, $value)` on the model for case-sensitive
-values such as tokens. A blind index still reveals which rows share a value. Use it only on columns
+values such as tokens. The HMAC input is prefixed with `table.column`, so equal values in different
+columns get different indexes. Renaming the table or column therefore requires re-indexing:
+clear the `_bidx` values and run `encryptable:migrateToV2`. A blind index still reveals which rows
+share a value within a column. Use it only on columns
 you need to look up. Rotating `DB_ENCRYPTION_INDEX_KEY` invalidates every index; rotating `APP_KEY`
 works through Laravel's `APP_PREVIOUS_KEYS`.
 
 ### Migrating existing v1 data to v2
 
-1. Deploy with `protected $encryptionVersion = 2;` on the model. v2 models still read v1 rows, and
-   new writes are v2. Searches only find rows that have a blind index, so run step 2 right away.
-2. Run the migration. It adds missing `_bidx` columns, then re-encrypts and indexes rows in chunks.
+Running the migration is a **required deploy step**. Until every non-empty value of a column has a
+blind index, v2 lookups on it (`whereEncrypted`, `unique_encrypted`, `exists_encrypted`) **fail
+closed** with `ESolution\DBEncryption\Exceptions\EncryptionMigrationPendingException`. They never
+silently miss unmigrated rows, which would mean failed logins or duplicate "unique" values. Reading
+attributes keeps working the whole time.
+
+1. Put the app in maintenance mode (or accept lookup errors for the duration), then deploy with
+   `protected $encryptionVersion = 2;` on the model. v2 models still read v1 rows, and new writes are v2.
+2. Run the migration, then bring the app back up. It adds missing `_bidx` columns, then re-encrypts
+   and indexes rows in chunks.
    It is idempotent: only rows without a blind index are touched, so re-run it to resume after an
    interruption. It stops on a value that decrypts under neither format, without overwriting it.
 

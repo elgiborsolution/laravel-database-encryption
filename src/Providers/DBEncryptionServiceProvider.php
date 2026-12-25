@@ -12,6 +12,7 @@ use Illuminate\Support\ServiceProvider;
 use ESolution\DBEncryption\Console\Commands\EncryptModel;
 use ESolution\DBEncryption\Console\Commands\DecryptModel;
 use ESolution\DBEncryption\Console\Commands\MigrateModelToV2;
+use ESolution\DBEncryption\BlindIndexGuard;
 use ESolution\DBEncryption\Encrypter;
 use ESolution\DBEncryption\Exceptions\EncryptedQueryException;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -62,6 +63,7 @@ class DBEncryptionServiceProvider extends ServiceProvider
     public function register()
     {
         $this->mergeConfigFrom(__DIR__.'/../Config/config.php', 'laravelDatabaseEncryption');
+        $this->app->scoped(BlindIndexGuard::class);
     }
 
 
@@ -127,16 +129,21 @@ class DBEncryptionServiceProvider extends ServiceProvider
             ? new $table
             : null;
 
-        $query = $model
-            ? $model->getConnection()->table($model->getTable())
-            : DB::table(Encrypter::identifier($table));
+        $connection = $model ? $model->getConnection() : DB::connection();
+        $table = $model ? $model->getTable() : Encrypter::identifier($table);
+        $column = Encrypter::identifier((string) $column);
+        $query = $connection->table($table);
+        $guard = $this->app->make(BlindIndexGuard::class);
 
-        if (($model ? $model->getEncryptionVersion() : (int) config('laravelDatabaseEncryption.version', 1)) >= 2) {
-            $column = Encrypter::identifier((string) $column);
+        // Table form: a `<column>_bidx` column means v2. Use the model-class form for a custom normalizeForBlindIndex().
+        $v2 = $model ? $model->getEncryptionVersion() >= 2 : $guard->hasBlindIndex($connection, $table, $column);
+
+        if ($v2) {
+            $guard->assertReady($connection, $table, $column);
 
             return $query->where($column.'_bidx', $model
                 ? $model->blindIndex($column, $value)
-                : Encrypter::blindIndex(Encrypter::normalize($value)));
+                : Encrypter::blindIndex($table, $column, Encrypter::normalize($value)));
         }
 
         return $query->whereRaw(

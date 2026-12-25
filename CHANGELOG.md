@@ -36,7 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   stored with Laravel `Crypt` and a `<column>_bidx` HMAC-SHA256 blind index (dedicated
   `DB_ENCRYPTION_INDEX_KEY`). `whereEncrypted`, `orWhereEncrypted`, `unique_encrypted` and
   `exists_encrypted` use the index on any database. `like` and `orderByEncrypted` throw
-  `UnsupportedEncryptedQueryException`. The rules accept a model class as their first parameter.
+  `UnsupportedEncryptedQueryException`. The rules accept a model class as their first parameter; the
+  table-name form detects v2 from the `<column>_bidx` column.
+  - The blind index HMAC is domain-separated by `table.column`. An index key equal to `APP_KEY` or the
+    v1 key is refused.
+  - v2 lookups fail closed with `EncryptionMigrationPendingException` while a column still has rows
+    without a blind index.
 - `encryptable:migrateToV2 {model} {--chunk=}`: adds blind index columns and re-encrypts v1 rows in
   chunks. It is idempotent and resumable. v2 models read not-yet-migrated v1 rows.
 - MIT `LICENSE.md`.

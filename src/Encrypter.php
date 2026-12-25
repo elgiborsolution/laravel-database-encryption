@@ -87,21 +87,35 @@ class Encrypter
     }
 
     /**
-     * v2 blind index: HMAC-SHA256 of an already-normalized value with the dedicated index key.
+     * v2 blind index: HMAC-SHA256 over "table.column" + NUL + normalized value, keyed with the
+     * dedicated index key. The table.column prefix keeps equal values in different columns unlinkable.
      */
-    public static function blindIndex(string $normalized): string
+    public static function blindIndex(string $table, string $column, string $normalized): string
     {
-        $key = (string) config('laravelDatabaseEncryption.index_key');
+        return hash_hmac('sha256', $table.'.'.$column."\0".$normalized, self::indexKey());
+    }
 
-        if (str_starts_with($key, 'base64:')) {
-            $key = (string) base64_decode(substr($key, 7), true);
-        }
+    private static function indexKey(): string
+    {
+        $raw = (string) config('laravelDatabaseEncryption.index_key');
+        $key = self::decodeKey($raw);
 
         if (strlen($key) < 32) {
             throw new EncryptException('Encryption v2 needs laravelDatabaseEncryption.index_key (DB_ENCRYPTION_INDEX_KEY) of at least 32 bytes.');
         }
 
-        return hash_hmac('sha256', $normalized, $key);
+        foreach ([config('app.key'), config('laravelDatabaseEncryption.encrypt_key')] as $other) {
+            if ($other !== null && $other !== '' && ($raw === $other || $key === self::decodeKey((string) $other))) {
+                throw new EncryptException('DB_ENCRYPTION_INDEX_KEY must differ from APP_KEY and the encryption key.');
+            }
+        }
+
+        return $key;
+    }
+
+    private static function decodeKey(string $key): string
+    {
+        return str_starts_with($key, 'base64:') ? (string) base64_decode(substr($key, 7), true) : $key;
     }
 
     /**

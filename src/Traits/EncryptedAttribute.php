@@ -151,7 +151,7 @@ trait EncryptedAttribute {
 
     public function blindIndex($key, $value): string
     {
-        return Encrypter::blindIndex($this->normalizeForBlindIndex($key, $value));
+        return Encrypter::blindIndex($this->getTable(), $key, $this->normalizeForBlindIndex($key, $value));
     }
 
     /**

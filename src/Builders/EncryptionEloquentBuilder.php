@@ -5,6 +5,7 @@
  */
 namespace ESolution\DBEncryption\Builders;
 
+use ESolution\DBEncryption\BlindIndexGuard;
 use ESolution\DBEncryption\Encrypter;
 use ESolution\DBEncryption\Exceptions\UnsupportedEncryptedQueryException;
 use Illuminate\Database\Eloquent\Builder;
@@ -63,7 +64,11 @@ class EncryptionEloquentBuilder extends Builder
             throw new UnsupportedEncryptedQueryException('LIKE / partial search is not supported for encryption v2 attributes (blind index supports =, !=, <> only).');
         }
 
-        return [Encrypter::identifier((string) $column).'_bidx', $operator, $this->model->blindIndex($column, $value)];
+        $column = Encrypter::identifier((string) $column);
+        app(BlindIndexGuard::class)->assertReady($this->model->getConnection(), $this->model->getTable(), $column);
+
+        // Like SQL (and v1), != / <> does not match rows where the attribute is NULL.
+        return [$column.'_bidx', $operator, $this->model->blindIndex($column, $value)];
     }
 
     private function usesBlindIndex(): bool

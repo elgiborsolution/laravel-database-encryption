@@ -3,6 +3,7 @@
 namespace ESolution\DBEncryption\Tests;
 
 use ESolution\DBEncryption\Encrypter;
+use ESolution\DBEncryption\Exceptions\EncryptionMigrationPendingException;
 use ESolution\DBEncryption\Exceptions\UnsupportedEncryptedQueryException;
 use Illuminate\Contracts\Encryption\EncryptException;
 use Illuminate\Support\Facades\Crypt;
@@ -25,7 +26,7 @@ class EncryptionV2Test extends TestCase
 
         $this->assertSame('Jane@Example.com', Crypt::decryptString($raw->email));
         $this->assertNotSame($raw->email, $user->encryptAttribute('Jane@Example.com')); // random IV
-        $this->assertSame(hash_hmac('sha256', 'jane@example.com', base64_decode(substr(config('laravelDatabaseEncryption.index_key'), 7))), $raw->email_bidx);
+        $this->assertSame(hash_hmac('sha256', "test_users_v2.email\0jane@example.com", base64_decode(substr(config('laravelDatabaseEncryption.index_key'), 7))), $raw->email_bidx);
         $this->assertSame('Jane@Example.com', $user->fresh()->email);
         $this->assertArrayNotHasKey('email_bidx', $user->fresh()->toArray());
         $this->assertSame('Jane@Example.com', $user->fresh()->toArray()['email']);
@@ -89,13 +90,68 @@ class EncryptionV2Test extends TestCase
     }
 
     #[Test]
-    public function validation_rules_use_the_blind_index_with_a_table_name_when_config_version_is_2()
+    public function table_form_rules_detect_v2_from_the_bidx_column_regardless_of_config_version()
     {
         $this->makeUser();
-        config(['laravelDatabaseEncryption.version' => 2]);
+        config(['laravelDatabaseEncryption.version' => 1]);
 
         $this->assertTrue(validator(['email' => 'jane@example.com'], ['email' => 'unique_encrypted:test_users_v2,email'])->fails());
         $this->assertFalse(validator(['email' => 'jane@example.com'], ['email' => 'exists_encrypted:test_users_v2,email'])->fails());
+    }
+
+    #[Test]
+    public function v2_lookups_fail_closed_while_rows_are_not_migrated()
+    {
+        $this->createUser('Jhon', 'jhon@doe.com'); // v1 row, no blind index column yet
+
+        $lookups = [
+            'builder' => fn () => LegacyUserOnV2::whereEncrypted('email', 'jhon@doe.com')->first(),
+            'unique (model)' => fn () => validator(['email' => 'jhon@doe.com'], ['email' => 'unique_encrypted:'.LegacyUserOnV2::class.',email'])->fails(),
+            'exists (model)' => fn () => validator(['email' => 'jhon@doe.com'], ['email' => 'exists_encrypted:'.LegacyUserOnV2::class.',email'])->fails(),
+        ];
+        $this->assertAllThrowPending($lookups);
+
+        // Columns exist but the row has no index yet (e.g. interrupted migration): still fail closed,
+        // including the table-name rule form, which now detects v2 from the bidx column.
+        Schema::table('test_users', function ($t) {
+            $t->string('email_bidx', 64)->nullable();
+            $t->string('name_bidx', 64)->nullable();
+        });
+        $this->app->forgetScopedInstances();
+        $lookups['unique (table)'] = fn () => validator(['email' => 'jhon@doe.com'], ['email' => 'unique_encrypted:test_users,email'])->fails();
+        $this->assertAllThrowPending($lookups);
+    }
+
+    private function assertAllThrowPending(array $lookups): void
+    {
+        foreach ($lookups as $name => $lookup) {
+            try {
+                $lookup();
+                $this->fail("{$name}: expected EncryptionMigrationPendingException");
+            } catch (EncryptionMigrationPendingException $e) {
+                $this->assertStringContainsString('encryptable:migrateToV2', $e->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    public function blind_index_is_domain_separated_per_table_and_column()
+    {
+        $user = $this->makeUser('same', 'same');
+        $raw = DB::table('test_users_v2')->first();
+
+        $this->assertNotSame($raw->email_bidx, $raw->name_bidx);
+        $this->assertNotSame($user->blindIndex('email', 'same'), (new LegacyUserOnV2)->blindIndex('email', 'same'));
+    }
+
+    #[Test]
+    public function index_key_equal_to_app_key_is_refused()
+    {
+        config(['laravelDatabaseEncryption.index_key' => config('app.key')]);
+
+        $this->expectException(EncryptException::class);
+        $this->expectExceptionMessage('must differ');
+        $this->makeUser();
     }
 
     #[Test]

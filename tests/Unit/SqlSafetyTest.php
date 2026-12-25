@@ -171,6 +171,7 @@ class SqlSafetyTest extends TestCase
         });
         DB::pretend(fn () => validator(['email' => self::PAYLOAD], $rules)->fails());
 
-        return $queries;
+        // Only the lookup itself (schema introspection for v2 detection is also logged).
+        return array_values(array_filter($queries, fn ($q) => str_contains($q['query'], 'AES_DECRYPT')));
     }
 }
