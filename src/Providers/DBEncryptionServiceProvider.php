@@ -12,6 +12,9 @@ use Illuminate\Support\ServiceProvider;
 use ESolution\DBEncryption\Console\Commands\EncryptModel;
 use ESolution\DBEncryption\Console\Commands\DecryptModel;
 use ESolution\DBEncryption\Encrypter;
+use ESolution\DBEncryption\Exceptions\EncryptedQueryException;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\QueryException;
 
 class DBEncryptionServiceProvider extends ServiceProvider
 {
@@ -27,6 +30,14 @@ class DBEncryptionServiceProvider extends ServiceProvider
     public function boot()
     {
         $this->bootValidators();
+
+        // Failing queries from whereEncrypted() etc. run outside this package; their
+        // QueryException message inlines bindings (the key). Redact before reporting/rendering.
+        $this->callAfterResolving(ExceptionHandler::class, function ($handler) {
+            if (method_exists($handler, 'map')) {
+                $handler->map(fn (QueryException $e) => EncryptedQueryException::redact($e));
+            }
+        });
 
         if ($this->app->runningInConsole()) {
 
@@ -56,6 +67,10 @@ class DBEncryptionServiceProvider extends ServiceProvider
     {
         // unique_encrypted:table,column[,ignore_id[,filter_column,filter_value]]
         Validator::extend('unique_encrypted', function ($attribute, $value, $parameters, $validator) {
+            if (! is_scalar($value)) {
+                return false;
+            }
+
             $data = $this->encryptedQuery($parameters[0], $parameters[1], $value);
 
             if (isset($parameters[2]) && $parameters[2] !== '') {
@@ -66,11 +81,15 @@ class DBEncryptionServiceProvider extends ServiceProvider
                 $data->where(Encrypter::identifier($parameters[3]), $parameters[4] ?? null);
             }
 
-            return ! $data->exists();
+            return ! $this->runExists($data);
         });
 
         // exists_encrypted:table,column[,filter_column,filter_value[,ignore_id]] or table,column,ignore_id
         Validator::extend('exists_encrypted', function ($attribute, $value, $parameters, $validator) {
+            if (! is_scalar($value)) {
+                return false;
+            }
+
             $withFilter = count($parameters) > 3;
             $ignoreId = $withFilter ? ($parameters[4] ?? '') : ($parameters[2] ?? '');
 
@@ -84,8 +103,17 @@ class DBEncryptionServiceProvider extends ServiceProvider
                 $data->where(Encrypter::identifier($parameters[2]), $parameters[3]);
             }
 
-            return $data->exists();
+            return $this->runExists($data);
         });
+    }
+
+    private function runExists($query): bool
+    {
+        try {
+            return $query->exists();
+        } catch (QueryException $e) {
+            throw EncryptedQueryException::redact($e);
+        }
     }
 
     private function encryptedQuery($table, $column, $value)

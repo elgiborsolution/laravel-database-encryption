@@ -3,6 +3,9 @@
 namespace ESolution\DBEncryption\Tests;
 
 use ESolution\DBEncryption\Encrypter;
+use ESolution\DBEncryption\Exceptions\EncryptedQueryException;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -93,6 +96,70 @@ class SqlSafetyTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $call();
+    }
+
+    #[Test]
+    public function failing_validation_query_does_not_leak_the_key()
+    {
+        $this->skipOnMysql();
+
+        try {
+            validator(['email' => 'a@b.c'], ['email' => 'unique_encrypted:test_users,email'])->fails();
+            $this->fail('Expected the AES_DECRYPT query to fail on SQLite.');
+        } catch (EncryptedQueryException $e) {
+            $this->assertStringNotContainsString(Encrypter::getKey(), $e->getMessage());
+            $this->assertStringContainsString('[redacted]', $e->getMessage());
+            $this->assertNull($e->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function reported_query_exceptions_from_the_builder_are_redacted()
+    {
+        $this->skipOnMysql();
+
+        try {
+            TestUser::whereEncrypted('email', 'a@b.c')->first();
+            $this->fail('Expected the AES_DECRYPT query to fail on SQLite.');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString(Encrypter::getKey(), $e->getMessage());
+        }
+
+        $handler = $this->app->make(ExceptionHandler::class);
+        $mapped = (fn ($e) => $this->mapException($e))->call($handler, $e);
+
+        $this->assertInstanceOf(EncryptedQueryException::class, $mapped);
+        $this->assertStringNotContainsString(Encrypter::getKey(), $mapped->getMessage());
+    }
+
+    #[Test]
+    public function unrelated_query_exceptions_are_not_touched()
+    {
+        $e = new QueryException('testing', 'select 1', [], new \PDOException('boom'));
+
+        $this->assertSame($e, EncryptedQueryException::redact($e));
+    }
+
+    #[Test]
+    public function non_scalar_values_fail_validation_without_querying()
+    {
+        $queries = [];
+        DB::listen(function ($event) use (&$queries) {
+            $queries[] = $event->sql;
+        });
+
+        foreach (['unique_encrypted:test_users,email', 'exists_encrypted:test_users,email'] as $rule) {
+            $this->assertTrue(validator(['email' => ['a', 'b']], ['email' => $rule])->fails());
+        }
+
+        $this->assertSame([], $queries);
+    }
+
+    private function skipOnMysql(): void
+    {
+        if (DB::connection()->getDriverName() === 'mysql') {
+            $this->markTestSkipped('Relies on AES_DECRYPT failing on SQLite.');
+        }
     }
 
     private function pretend(array $rules): array

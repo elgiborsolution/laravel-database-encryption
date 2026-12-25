@@ -31,3 +31,36 @@ jobs:
       - run: composer validate --strict
       - run: composer audit
       - run: composer test
+
+  mysql:
+    name: MySQL 8 / PHP 8.4 / Laravel 13
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: test
+      DB_USERNAME: root
+      DB_PASSWORD: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, pdo_sqlite, bcmath, intl
+          coverage: none
+          tools: composer:v2
+      - run: composer require --dev --no-update "orchestra/testbench:^11.0"
+      - run: composer update --prefer-dist --no-interaction --no-progress
+      - run: composer test

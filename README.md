@@ -40,6 +40,10 @@ Read this before choosing this package for a new project.
   parameter, never written into the SQL text, but with PDO's default emulated prepares it is still
   part of the statement the server receives. Do not enable the MySQL general log / slow log with
   full statements on databases that use the search helpers, and do not log query bindings.
+  Failed queries are redacted: the validation rules throw
+  `ESolution\DBEncryption\Exceptions\EncryptedQueryException`, and the package maps
+  key-bearing `QueryException`s in Laravel's exception handler before they are logged or rendered.
+  Tools that log *every* query with bindings (Telescope query watcher, Debugbar) will still see the key.
 * **Recommendation for new projects:** use Laravel's built-in
   [`encrypted` cast](https://laravel.com/docs/eloquent-mutators#encrypted-casting)
   (AES-256-CBC + MAC, random IV) and, for lookups/uniqueness, a separate *blind index* column holding
