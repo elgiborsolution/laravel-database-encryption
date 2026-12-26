@@ -31,6 +31,11 @@ class DBEncryptionServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        // Deprecated key `laravelDatabaseEncryption` (published config/laravelDatabaseEncryption.php): still honoured, removed next major.
+        if (is_array($old = config('laravelDatabaseEncryption'))) {
+            config(['database-encryption' => array_replace_recursive(config('database-encryption', []), $old)]);
+        }
+
         $this->bootValidators();
 
         // Failing queries from whereEncrypted() etc. run outside this package; their
@@ -44,7 +49,7 @@ class DBEncryptionServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
 
             $this->publishes([
-                __DIR__.'/../Config/config.php' => config_path('laravelDatabaseEncryption.php'),
+                __DIR__.'/../Config/config.php' => config_path('database-encryption.php'),
             ], ['database-encryption-config', 'config']); // `config` tag: deprecated, removed next major
 
             $this->commands([
@@ -62,7 +67,7 @@ class DBEncryptionServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        $this->mergeConfigFrom(__DIR__.'/../Config/config.php', 'laravelDatabaseEncryption');
+        $this->mergeConfigFrom(__DIR__.'/../Config/config.php', 'database-encryption');
         $this->app->scoped(BlindIndexGuard::class);
     }
 

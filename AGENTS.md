@@ -7,7 +7,7 @@ Transparent encryption of Eloquent model attributes, with search (`whereEncrypte
 
 ```bash
 composer require elgibor-solution/laravel-database-encryption
-php artisan vendor:publish --tag=database-encryption-config   # optional; writes config/laravelDatabaseEncryption.php
+php artisan vendor:publish --tag=database-encryption-config   # optional; writes config/database-encryption.php
 ```
 
 - Provider `ESolution\DBEncryption\Providers\DBEncryptionServiceProvider` is auto-discovered.
@@ -51,7 +51,9 @@ Routes: none.
 
 ## Config
 
-`config/laravelDatabaseEncryption.php` (config key `laravelDatabaseEncryption`):
+`config/database-encryption.php` (config key `database-encryption`). Deprecated: a published
+`config/laravelDatabaseEncryption.php` (key `laravelDatabaseEncryption`) is merged on top at boot until the next major;
+the package reads only `database-encryption.*`.
 
 | Key | Meaning |
 |---|---|
@@ -72,7 +74,7 @@ None. No webhooks or callbacks.
 ## Testing in apps
 
 No fake. Tests use the real trait: run with a real `APP_KEY` and, for v2, set
-`laravelDatabaseEncryption.index_key` to a 32+ byte value different from `APP_KEY`. v1 search helpers and
+`database-encryption.index_key` to a 32+ byte value different from `APP_KEY`. v1 search helpers and
 v1 validation rules need MySQL (`AES_DECRYPT`); v2 works on SQLite. Assert stored ciphertext via
 `DB::table(...)` and plaintext via the model.
 
@@ -99,5 +101,5 @@ v1 validation rules need MySQL (`AES_DECRYPT`); v2 works on SQLite. Assert store
 
 ### Planned (next major)
 
-- Rename config file/key `laravelDatabaseEncryption` to `database-encryption`.
+- Stop reading the deprecated `laravelDatabaseEncryption` config key/file.
 - Remove the legacy `config` publish tag.

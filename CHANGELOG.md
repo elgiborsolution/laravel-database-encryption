@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-26
+
+### Changed
+- Config key renamed to `database-encryption` (published file `config/database-encryption.php`, tag
+  `database-encryption-config`; the legacy `config` tag publishes the same file). The package reads only the
+  new key.
+
+### Deprecated
+- Config key `laravelDatabaseEncryption`: a published `config/laravelDatabaseEncryption.php` is still merged on
+  top of `database-encryption` at boot. Removed in the next major. Runtime `config([...])` writes must use the
+  new key. See README "Upgrading".
+
 ## [2.1.0] - 2026-12-26
 
 ### Added

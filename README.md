@@ -157,7 +157,8 @@ The service provider is auto-discovered.
 php artisan vendor:publish --tag=database-encryption-config
 ```
 
-This writes `config/laravelDatabaseEncryption.php`. The old generic `--tag=config` still works but is
+This writes `config/database-encryption.php` (config key `database-encryption`). An existing
+`config/laravelDatabaseEncryption.php` from older versions keeps working (see Upgrading). The old generic `--tag=config` still works but is
 deprecated and will be removed in the next major version.
 
 The package has no migrations: you add the encrypted `TEXT` columns (and `<column>_bidx` columns for v2)
@@ -246,6 +247,20 @@ php artisan encryptable:decryptModel 'App\User'
 
 ## Upgrading
 
+### To 2.2 (config key rename, non-breaking)
+
+The config key is now `database-encryption` (file `config/database-encryption.php`), matching the
+`database-encryption-config` publish tag and the package standard. The old key is deprecated and is removed
+in the next major version:
+
+* A published `config/laravelDatabaseEncryption.php` still works: at boot its values are merged on top of
+  `database-encryption`. To migrate, rename the file to `config/database-encryption.php` (contents unchanged).
+* The package reads only `database-encryption.*`. Code that changes the config **at runtime, after boot**
+  (e.g. `config(['laravelDatabaseEncryption.enable_encryption' => false])` in a test or job) must use the new
+  key: `config(['database-encryption.enable_encryption' => false])`.
+* Code that reads `config('laravelDatabaseEncryption.*')` itself gets values only if the old file is
+  published; switch it to `database-encryption.*`.
+
 ### From 1.x to 2.0
 
 Existing models stay on v1 unless you opt in. Moving to v2 is optional and described in
@@ -259,7 +274,7 @@ Existing models stay on v1 unless you opt in. Moving to v2 is optional and descr
   legacy tables first.
 * A missing `encrypt_key` (defaults to `APP_KEY`) now throws instead of encrypting with an empty key.
 * The trait no longer defines a constructor, so `new Model([...])`, `fill()` and other traits'
-  initializers work. `config('laravelDatabaseEncryption.enable_encryption')` is read on each access.
+  initializers work. `config('database-encryption.enable_encryption')` (before 2.2: `laravelDatabaseEncryption.enable_encryption`) is read on each access.
 * `whereEncrypted`/`orWhereEncrypted` only accept `=`, `!=`, `<>`, `like`, `not like`;
   `orderByEncrypted` only `asc`/`desc`; column/table names must be plain identifiers
   (`table.column` is allowed and is now quoted as two identifiers).

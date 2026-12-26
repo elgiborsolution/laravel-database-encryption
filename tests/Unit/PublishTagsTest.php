@@ -14,7 +14,7 @@ class PublishTagsTest extends TestCase
         $standard = ServiceProvider::pathsToPublish(DBEncryptionServiceProvider::class, 'database-encryption-config');
 
         $this->assertCount(1, $standard);
-        $this->assertStringEndsWith('laravelDatabaseEncryption.php', array_values($standard)[0]);
+        $this->assertStringEndsWith('database-encryption.php', array_values($standard)[0]);
         $this->assertSame($standard, ServiceProvider::pathsToPublish(DBEncryptionServiceProvider::class, 'config'));
     }
 }

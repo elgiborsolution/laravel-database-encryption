@@ -77,10 +77,10 @@ class Encrypter
      */
     public static function getKey()
     {
-        $key = config('laravelDatabaseEncryption.encrypt_key');
+        $key = config('database-encryption.encrypt_key');
 
         if ($key === null || $key === '') {
-            throw new EncryptException('No encryption key configured (laravelDatabaseEncryption.encrypt_key / APP_KEY).');
+            throw new EncryptException('No encryption key configured (database-encryption.encrypt_key / APP_KEY).');
         }
 
         return substr(hash('sha256', $key), 0, 16);
@@ -97,14 +97,14 @@ class Encrypter
 
     private static function indexKey(): string
     {
-        $raw = (string) config('laravelDatabaseEncryption.index_key');
+        $raw = (string) config('database-encryption.index_key');
         $key = self::decodeKey($raw);
 
         if (strlen($key) < 32) {
-            throw new EncryptException('Encryption v2 needs laravelDatabaseEncryption.index_key (DB_ENCRYPTION_INDEX_KEY) of at least 32 bytes.');
+            throw new EncryptException('Encryption v2 needs database-encryption.index_key (DB_ENCRYPTION_INDEX_KEY) of at least 32 bytes.');
         }
 
-        foreach ([config('app.key'), config('laravelDatabaseEncryption.encrypt_key')] as $other) {
+        foreach ([config('app.key'), config('database-encryption.encrypt_key')] as $other) {
             if ($other !== null && $other !== '' && ($raw === $other || $key === self::decodeKey((string) $other))) {
                 throw new EncryptException('DB_ENCRYPTION_INDEX_KEY must differ from APP_KEY and the encryption key.');
             }
@@ -129,6 +129,6 @@ class Encrypter
 
     private static function method(): string
     {
-        return config('laravelDatabaseEncryption.encrypt_method', 'aes-128-ecb');
+        return config('database-encryption.encrypt_method', 'aes-128-ecb');
     }
 }
