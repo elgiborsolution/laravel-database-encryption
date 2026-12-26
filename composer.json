@@ -53,11 +53,5 @@
         "sort-packages": true
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/elgiborsolution/laravel-support"
-        }
-    ]
+    "prefer-stable": true
 }
