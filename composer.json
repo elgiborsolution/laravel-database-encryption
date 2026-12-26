@@ -2,7 +2,7 @@
     "name": "elgibor-solution/laravel-database-encryption",
     "description": "Auto Encrypt and Decrypt Database through Eloquent",
     "type": "library",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "authors": [
         {
             "name": "E-Solution",

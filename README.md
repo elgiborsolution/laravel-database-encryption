@@ -2,7 +2,7 @@
 
 
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/elgibor-solution/laravel-database-encryption.svg?style=flat-square)](https://packagist.org/packages/elgibor-solution/laravel-database-encryption) 
-[![MIT Licensed](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE.md) 
+[![Apache-2.0 Licensed](https://img.shields.io/badge/license-Apache--2.0-blue.svg?style=flat-square)](LICENSE.md) 
 [![CI](https://github.com/elgiborsolution/laravel-database-encryption/actions/workflows/ci.yml/badge.svg)](https://github.com/elgiborsolution/laravel-database-encryption/actions/workflows/ci.yml) 
 [![Total Downloads](https://img.shields.io/packagist/dt/elgibor-solution/laravel-database-encryption.svg?style=flat-square)](https://packagist.org/packages/elgibor-solution/laravel-database-encryption)
 
@@ -291,4 +291,4 @@ This package was inspired from the following:
  [DustApplication/laravel-database-model-encryption](https://github.com/DustApplication/laravel-database-model-encryption.git)
  
 ## License
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+Apache License 2.0. Please see [License File](LICENSE.md) for more information.
