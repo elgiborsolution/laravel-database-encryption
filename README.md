@@ -151,6 +151,18 @@ $ composer require elgibor-solution/laravel-database-encryption
 
 The service provider is auto-discovered.
 
+### Step 2: Publish the config (optional)
+
+```bash
+php artisan vendor:publish --tag=database-encryption-config
+```
+
+This writes `config/laravelDatabaseEncryption.php`. The old generic `--tag=config` still works but is
+deprecated and will be removed in the next major version.
+
+The package has no migrations: you add the encrypted `TEXT` columns (and `<column>_bidx` columns for v2)
+in your own migrations.
+
 ## Usage
 
 Use the `EncryptedAttribute` trait in any Eloquent model that you wish to apply encryption

@@ -45,7 +45,7 @@ class DBEncryptionServiceProvider extends ServiceProvider
 
             $this->publishes([
                 __DIR__.'/../Config/config.php' => config_path('laravelDatabaseEncryption.php'),
-            ], 'config');
+            ], ['database-encryption-config', 'config']); // `config` tag: deprecated, removed next major
 
             $this->commands([
                 EncryptModel::class,

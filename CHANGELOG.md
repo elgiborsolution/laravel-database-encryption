@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-26
+
+### Added
+- Standard publish tag `database-encryption-config` for the config file.
+- `AGENTS.md`, `CLAUDE.md` and `llms.txt` describing the package for developers and AI agents.
+
+### Deprecated
+- The generic `config` publish tag. It still works and will be removed in the next major version.
+
 ## [2.0.1] - 2026-12-26
 
 ### Fixed

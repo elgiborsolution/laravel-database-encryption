@@ -1,0 +1,18 @@
+# elgibor-solution/laravel-database-encryption
+
+> Laravel package that transparently encrypts Eloquent model attributes listed in `$encryptable` via the `EncryptedAttribute` trait, with `whereEncrypted` search and `unique_encrypted` / `exists_encrypted` validation rules. v2 (recommended) uses Laravel Crypt plus an HMAC-SHA256 blind index column and works on any database; v1 (legacy default) uses AES-128-ECB searchable in MySQL.
+
+- No routes, no permissions, no events, no migrations.
+- Config key: `laravelDatabaseEncryption`; publish tag `database-encryption-config`.
+- Commands: `encryptable:encryptModel`, `encryptable:decryptModel`, `encryptable:migrateToV2`.
+
+## Docs
+
+- [README](https://github.com/elgiborsolution/laravel-database-encryption/blob/main/README.md): install, v1 vs v2, migration to v2, security notice
+- [AGENTS.md](https://github.com/elgiborsolution/laravel-database-encryption/blob/main/AGENTS.md): API, config, invariants for developers and agents
+- [CHANGELOG](https://github.com/elgiborsolution/laravel-database-encryption/blob/main/CHANGELOG.md)
+- [Config file](https://github.com/elgiborsolution/laravel-database-encryption/blob/main/src/Config/config.php)
+
+## Optional
+
+- [License](https://github.com/elgiborsolution/laravel-database-encryption/blob/main/LICENSE.md)
