@@ -23,33 +23,68 @@ class IdempotentEncryptionTest extends TestCase
     }
 
     #[Test]
-    public function re_saving_an_encrypted_value_does_not_encrypt_it_twice_v1()
+    public function re_saving_a_loaded_model_keeps_the_plaintext()
     {
         $user = $this->createUser('Jhon', 'jhon@doe.com');
-        $ciphertext = $user->getRawOriginal('email');
 
-        $user->email = $ciphertext; // e.g. raw attributes round-tripped through fill()/update()
-        $user->save();
-        $user->save();
+        $loaded = TestUser::find($user->id);
+        $loaded->password = 'changed';
+        $loaded->save();
+        $loaded->save();
 
-        $this->assertSame($ciphertext, DB::table('test_users')->value('email'));
+        $this->assertSame(Encrypter::encrypt('jhon@doe.com'), DB::table('test_users')->value('email'));
+        $this->assertSame('jhon@doe.com', $loaded->fresh()->email);
+        $this->assertSame('Jhon', $loaded->fresh()->name);
+    }
+
+    #[Test]
+    public function assigned_input_that_looks_like_ciphertext_is_encrypted_like_any_plaintext()
+    {
+        $v1Cipher = Encrypter::encrypt('secret@victim.com');
+        $user = $this->createUser('Jhon', 'jhon@doe.com');
+        $user->fill(['email' => $v1Cipher])->save();
+        $this->assertSame($v1Cipher, $user->fresh()->email);
+
+        $v2Cipher = (new TestUserV2())->encryptAttribute('secret@victim.com');
+        $v2 = TestUserV2::create(['email' => 'a@b.c']);
+        $v2->setAttribute('email', $v2Cipher);
+        $v2->save();
+        $this->assertSame($v2Cipher, $v2->fresh()->email);
+    }
+
+    #[Test]
+    public function updating_an_unrelated_column_does_not_flag_a_plaintext_row()
+    {
+        $this->addEncryptedFlag('test_users');
+        DB::table('test_users')->insert(['name' => 'Jhon', 'email' => 'jhon@doe.com', 'password' => 'x', 'encrypted' => 0]);
+
+        $user = TestUser::first();
+        $user->password = 'y';
+        $user->save();
+        $this->assertSame(0, (int) DB::table('test_users')->value('encrypted'));
+
+        $this->artisan('encryptable:encryptModel', ['model' => TestUser::class])->assertSuccessful();
+
+        $this->assertSame(Encrypter::encrypt('jhon@doe.com'), DB::table('test_users')->value('email'));
+        $this->assertSame(Encrypter::encrypt('Jhon'), DB::table('test_users')->value('name'));
         $this->assertSame('jhon@doe.com', $user->fresh()->email);
     }
 
     #[Test]
-    public function re_saving_an_encrypted_value_does_not_encrypt_it_twice_v2()
+    public function updating_every_encrypted_value_flags_the_row()
     {
-        $user = TestUserV2::create(['email' => 'Jane@Example.com', 'name' => 'Jane']);
-        $bidx = DB::table('test_users_v2')->value('email_bidx');
+        $this->addEncryptedFlag('test_users');
+        DB::table('test_users')->insert(['name' => 'Jhon', 'email' => 'jhon@doe.com', 'password' => 'x', 'encrypted' => 0]);
 
-        $user->email = $user->getRawOriginal('email');
+        $user = TestUser::first();
+        $user->email = 'new@doe.com';
         $user->save();
+        $this->assertSame(0, (int) DB::table('test_users')->value('encrypted')); // name still plaintext
 
-        $fresh = $user->fresh();
-        $this->assertSame('Jane@Example.com', $fresh->email);
-        $this->assertSame('Jane@Example.com', Crypt::decryptString(DB::table('test_users_v2')->value('email')));
-        $this->assertSame($bidx, DB::table('test_users_v2')->value('email_bidx')); // index of the plaintext, not the ciphertext
-        $this->assertSame('Jane', TestUserV2::whereEncrypted('email', 'jane@example.com')->first()->name);
+        $user->name = 'Jhon';
+        $user->email = 'newer@doe.com'; // unchanged ciphertext is not dirty, so it would not count as written
+        $user->save();
+        $this->assertSame(1, (int) DB::table('test_users')->value('encrypted'));
     }
 
     #[Test]

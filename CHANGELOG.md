@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.1] - 2026-12-26
 
 ### Fixed
-- Encryption is idempotent: assigning a value that is already this package's ciphertext (v1 or v2) is
-  stored unchanged instead of being encrypted again, so re-saved models and re-run `encryptable:encryptModel`
-  no longer double-encrypt and reads return the plaintext. v2 blind indexes are computed from the plaintext.
-- Eloquent saves set the `encrypted` flag column to `1` when the table has it, so `encryptModel` skips
-  and `decryptModel` includes rows written through the model.
+- `encryptable:encryptModel` no longer double-encrypts rows that were written through Eloquent before the
+  `encrypted` flag was set: values that are already this package's ciphertext are kept (v2 blind index is
+  computed from the plaintext). Values assigned through the model are always encrypted as given.
+- Eloquent sets the `encrypted` flag column to `1` (when the table has it) on create, and on update only when
+  every encryptable value in the row is rewritten by that save, so partially updated rows are not skipped
+  by `encryptModel`.
 - `encryptable:encryptModel` / `encryptable:decryptModel` read, write and alter the schema on the model's
   connection; previously updates and the `encrypted` column check went to the default connection.
 

@@ -79,7 +79,8 @@ class EncryptModel extends Command
         foreach ($this->attributes as $attribute) {
             $raw = $record->getOriginal($attribute);
             // if (!str_contains($raw, $record->encrypter()->getPrefix())) {
-                $encryptedFields += $this->model->encryptedColumns($attribute, $raw); // v2 also fills <attribute>_bidx
+                // rows written by Eloquent before the flag was maintained are already ciphertext: don't encrypt twice
+                $encryptedFields += $this->model->encryptedColumns($attribute, $this->model->plaintextOf($raw)); // v2 also fills <attribute>_bidx
             // }
         }
         return $encryptedFields;

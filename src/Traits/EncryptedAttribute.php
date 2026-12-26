@@ -23,11 +23,36 @@ trait EncryptedAttribute {
 
     public static function bootEncryptedAttribute(): void
     {
-        static::saving(function ($model) {
+        // Keep the commands' `encrypted` flag in sync, but only when this save leaves the whole row encrypted:
+        // flagging a partially written row would make encryptModel skip its remaining plaintext columns.
+        static::creating(function ($model) {
             if ($model->encryptionActive() && $model->hasEncryptedFlagColumn()) {
-                $model->attributes['encrypted'] = 1; // rows written by Eloquent are encrypted: keep the commands' flag in sync
+                $model->attributes['encrypted'] = 1;
             }
         });
+        static::updating(function ($model) {
+            if ($model->encryptionActive() && $model->writesEveryEncryptedValue() && $model->hasEncryptedFlagColumn()) {
+                $model->attributes['encrypted'] = 1;
+            }
+        });
+    }
+
+    /**
+     * True when every encryptable attribute holding a value is (re)written encrypted by this save.
+     */
+    protected function writesEveryEncryptedValue(): bool
+    {
+        foreach ($this->getEncryptableAttributes() as $key) {
+            if (! array_key_exists($key, $this->attributes)) {
+                return false; // not loaded: unknown state
+            }
+            $value = $this->attributes[$key];
+            if (! is_null($value) && $value !== '' && ! $this->isDirty($key)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function encryptionActive(): bool
@@ -170,8 +195,6 @@ trait EncryptedAttribute {
      */
     public function encryptedColumns($key, $value): array
     {
-        $value = $this->plaintextOf($value); // idempotent: re-assigning stored ciphertext must not encrypt it again
-
         $columns = [$key => $this->encryptAttribute($value)];
 
         if ($this->getEncryptionVersion() >= 2) {
@@ -184,6 +207,7 @@ trait EncryptedAttribute {
     /**
      * The plaintext of $value if it is already ciphertext this model can decrypt, otherwise $value itself.
      * v1 (unauthenticated ECB) only counts as ciphertext when it decrypts to valid UTF-8.
+     * For trusted stored values only (encryptModel): never apply to user input, that would be a decryption oracle.
      */
     public function plaintextOf($value)
     {
