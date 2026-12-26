@@ -12,6 +12,8 @@ use Illuminate\Support\ServiceProvider;
 use ESolution\DBEncryption\Console\Commands\EncryptModel;
 use ESolution\DBEncryption\Console\Commands\DecryptModel;
 use ESolution\DBEncryption\Console\Commands\MigrateModelToV2;
+use ESolution\DBEncryption\Console\Commands\InstallCommand;
+use ElgiborSolution\Support\Config\LegacyConfig;
 use ESolution\DBEncryption\BlindIndexGuard;
 use ESolution\DBEncryption\Encrypter;
 use ESolution\DBEncryption\Exceptions\EncryptedQueryException;
@@ -31,6 +33,12 @@ class DBEncryptionServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        // 3.0 renamed the config key. An old file must fail loudly: ignoring it would silently
+        // switch a custom encrypt_key to the APP_KEY default (unreadable / mixed-key data).
+        LegacyConfig::assertAbsent('elgibor-solution/laravel-database-encryption', 'laravelDatabaseEncryption', [
+            '' => 'rename config/laravelDatabaseEncryption.php to config/database-encryption.php',
+        ]);
+
         $this->bootValidators();
 
         // Failing queries from whereEncrypted() etc. run outside this package; their
@@ -44,13 +52,14 @@ class DBEncryptionServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
 
             $this->publishes([
-                __DIR__.'/../Config/config.php' => config_path('laravelDatabaseEncryption.php'),
-            ], ['database-encryption-config', 'config']); // `config` tag: deprecated, removed next major
+                __DIR__.'/../Config/config.php' => config_path('database-encryption.php'),
+            ], 'database-encryption-config');
 
             $this->commands([
                 EncryptModel::class,
                 DecryptModel::class,
                 MigrateModelToV2::class,
+                InstallCommand::class,
             ]);
         }
     }
@@ -62,7 +71,7 @@ class DBEncryptionServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        $this->mergeConfigFrom(__DIR__.'/../Config/config.php', 'laravelDatabaseEncryption');
+        $this->mergeConfigFrom(__DIR__.'/../Config/config.php', 'database-encryption');
         $this->app->scoped(BlindIndexGuard::class);
     }
 

@@ -2,6 +2,7 @@
 
 namespace ESolution\DBEncryption\Tests;
 
+use ElgiborSolution\Support\SupportServiceProvider;
 use ESolution\DBEncryption\Providers\DBEncryptionServiceProvider;
 
 class TestCase extends \Orchestra\Testbench\TestCase
@@ -16,6 +17,7 @@ class TestCase extends \Orchestra\Testbench\TestCase
     protected function getPackageProviders($app)
     {
         return [
+            SupportServiceProvider::class,
             DBEncryptionServiceProvider::class,
         ];
     }

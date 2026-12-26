@@ -14,7 +14,7 @@ trait EncryptedAttribute {
 
     /**
      * Runtime switch (used by the encrypt/decrypt commands). Encryption is active
-     * only when this AND config('laravelDatabaseEncryption.enable_encryption') are true.
+     * only when this AND config('database-encryption.enable_encryption') are true.
      */
     public static $enableEncryption = true;
 
@@ -57,7 +57,7 @@ trait EncryptedAttribute {
 
     public function encryptionActive(): bool
     {
-        return static::$enableEncryption && config('laravelDatabaseEncryption.enable_encryption', true);
+        return static::$enableEncryption && config('database-encryption.enable_encryption', true);
     }
 
     protected function hasEncryptedFlagColumn(): bool
@@ -187,7 +187,7 @@ trait EncryptedAttribute {
     {
         return (int) (property_exists($this, 'encryptionVersion')
             ? $this->encryptionVersion
-            : config('laravelDatabaseEncryption.version', 1));
+            : config('database-encryption.version', 1));
     }
 
     /**

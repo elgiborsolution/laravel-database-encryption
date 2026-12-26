@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] - 2026-12-26
+
+### Breaking
+See [UPGRADE.md](UPGRADE.md). Stored data is unchanged (same ciphertext, keys and blind indexes).
+- Config file/key renamed `laravelDatabaseEncryption` → `database-encryption` (`config/database-encryption.php`).
+  A leftover `laravelDatabaseEncryption` key throws `LegacyConfigException` (only maintenance commands warn)
+  instead of being ignored, so a custom `encrypt_key` is never silently replaced by `APP_KEY`. Every key read
+  also throws while that key is set (runtime `config([...])` writes, maintenance commands).
+- Removed the deprecated `config` publish tag; use `database-encryption-config`.
+- Requires PHP ^8.3 and `elgibor-solution/laravel-support` ^1.0.
+
+### Added
+- `database-encryption:install {--force}` command.
+- UPGRADE.md; README sections Configuration / Permissions / Events / Testing.
+- CI: PHP 8.3/8.4 x Laravel 12/13, PHPStan level 5 (with baseline), README heading lint; Dependabot; CODEOWNERS.
+
 ## [2.1.1] - 2026-12-26
 
 ### Changed
