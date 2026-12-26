@@ -90,7 +90,7 @@ v1 validation rules need MySQL (`AES_DECRYPT`); v2 works on SQLite. Assert store
 
 ## Working on this repo
 
-- PHP via `~/work/tools/xphp`: `composer install`, `composer test` (PHPUnit + Orchestra Testbench, SQLite in-memory).
+- `composer install`, `composer test` (PHPUnit + Orchestra Testbench, SQLite in-memory), `composer test-f <filter>` for one test.
   MySQL-only tests are skipped unless `DB_CONNECTION=mysql` (see `tests/TestCase.php` for env vars).
 - `composer validate --strict`, `composer audit`.
 - CI (`.github/workflows/ci.yml`): PHP 8.3/Laravel 12 and PHP 8.4/Laravel 13 on SQLite, plus a MySQL 8 job.
