@@ -7,11 +7,11 @@ Transparent encryption of Eloquent model attributes, with search (`whereEncrypte
 
 ```bash
 composer require elgibor-solution/laravel-database-encryption
-php artisan vendor:publish --tag=database-encryption-config   # optional; writes config/laravelDatabaseEncryption.php
+php artisan database-encryption:install   # optional; writes config/database-encryption.php (= --tag=database-encryption-config)
 ```
 
 - Provider `ESolution\DBEncryption\Providers\DBEncryptionServiceProvider` is auto-discovered.
-- Publish tags: `database-encryption-config` (standard); `config` (legacy alias, deprecated, removed next major).
+- Publish tag: `database-encryption-config`. Requires `elgibor-solution/laravel-support` ^1.0 (`LegacyConfig`, `InstallsPackage`).
 - No migrations ship with the package. The app's own migrations make encrypted columns `TEXT` and, for v2,
   add `<column>_bidx` (`string(64)`, nullable, unique or indexed).
 - Env: `APP_KEY` (v1 key default and v2 `Crypt` key), `DB_ENCRYPTION_VERSION` (1 default, 2 recommended),
@@ -42,6 +42,7 @@ Artisan commands (all accept `--connection=`, default the model's connection):
 - `encryptable:encryptModel {model}` — encrypt existing plaintext rows; skips values already ciphertext; tracks progress in an `encrypted` flag column it creates.
 - `encryptable:decryptModel {model}` — reverse.
 - `encryptable:migrateToV2 {model} {--chunk=200}` — adds `_bidx` columns, re-encrypts v1 rows to v2; idempotent and resumable.
+- `database-encryption:install {--force}` — publishes the config (existing file kept unless `--force`), prints next steps.
 
 Exceptions: `EncryptedQueryException` (redacted `QueryException`), `EncryptionMigrationPendingException`,
 `UnsupportedEncryptedQueryException` (all in `ESolution\DBEncryption\Exceptions`). Encrypt/decrypt failures
@@ -51,7 +52,8 @@ Routes: none.
 
 ## Config
 
-`config/laravelDatabaseEncryption.php` (config key `laravelDatabaseEncryption`):
+`config/database-encryption.php` (config key `database-encryption`). A leftover `laravelDatabaseEncryption` key
+(2.x file or stale config cache) throws `LegacyConfigException` from `boot()` (maintenance commands only warn):
 
 | Key | Meaning |
 |---|---|
@@ -72,7 +74,7 @@ None. No webhooks or callbacks.
 ## Testing in apps
 
 No fake. Tests use the real trait: run with a real `APP_KEY` and, for v2, set
-`laravelDatabaseEncryption.index_key` to a 32+ byte value different from `APP_KEY`. v1 search helpers and
+`database-encryption.index_key` to a 32+ byte value different from `APP_KEY`. v1 search helpers and
 v1 validation rules need MySQL (`AES_DECRYPT`); v2 works on SQLite. Assert stored ciphertext via
 `DB::table(...)` and plaintext via the model.
 
@@ -87,17 +89,14 @@ v1 validation rules need MySQL (`AES_DECRYPT`); v2 works on SQLite. Assert store
 - `encryptModel` never double-encrypts; the `encrypted` flag is set only when the whole row is encrypted.
 - `plaintextOf()` is for trusted stored values only (would be a decryption oracle on user input).
 - Index key must differ from `APP_KEY` and the v1 key (enforced).
+- Never fall back to another key: the old `laravelDatabaseEncryption` key must keep failing loudly (`LegacyConfig::assertAbsent`, first line of `boot()`); a missing `encrypt_key` / `index_key` throws.
 
 ## Working on this repo
 
 - `composer install`, `composer test` (PHPUnit + Orchestra Testbench, SQLite in-memory), `composer test-f <filter>` for one test.
   MySQL-only tests are skipped unless `DB_CONNECTION=mysql` (see `tests/TestCase.php` for env vars).
-- `composer validate --strict`, `composer audit`.
-- CI (`.github/workflows/ci.yml`): PHP 8.3/Laravel 12 and PHP 8.4/Laravel 13 on SQLite, plus a MySQL 8 job.
+- `composer validate --strict`, `composer audit`, `composer analyse` (PHPStan level 5 + `phpstan-baseline.neon`),
+  `vendor/bin/esol-lint readme README.md` (required README headings).
+- CI (`.github/workflows/ci.yml`): PHP 8.3/8.4 x Laravel 12/13 on SQLite (PHPStan + README lint in the 8.4/13 cell), plus a MySQL 8 job.
 - Tests in `tests/Unit`, fixtures in `tests/database`.
-- CHANGELOG.md (Keep a Changelog) entry per release; SemVer; git tags without prefix (`2.0.1`).
-
-### Planned (next major)
-
-- Rename config file/key `laravelDatabaseEncryption` to `database-encryption`.
-- Remove the legacy `config` publish tag.
+- CHANGELOG.md (Keep a Changelog) entry per release; SemVer; git tags without prefix (`3.0.0`); breaking changes get a section in UPGRADE.md.
