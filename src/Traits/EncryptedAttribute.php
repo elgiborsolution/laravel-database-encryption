@@ -57,7 +57,7 @@ trait EncryptedAttribute {
 
     public function encryptionActive(): bool
     {
-        return static::$enableEncryption && config('database-encryption.enable_encryption', true);
+        return static::$enableEncryption && Encrypter::config('enable_encryption', true);
     }
 
     protected function hasEncryptedFlagColumn(): bool
@@ -187,7 +187,7 @@ trait EncryptedAttribute {
     {
         return (int) (property_exists($this, 'encryptionVersion')
             ? $this->encryptionVersion
-            : config('database-encryption.version', 1));
+            : Encrypter::config('version', 1));
     }
 
     /**

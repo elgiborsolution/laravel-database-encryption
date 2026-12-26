@@ -8,13 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - Config key renamed to `database-encryption` (published file `config/database-encryption.php`, tag
-  `database-encryption-config`; the legacy `config` tag publishes the same file). The package reads only the
-  new key.
+  `database-encryption-config`; the legacy `config` tag publishes the same file). Settings are read through
+  the new `Encrypter::config($key, $default)`, which prefers the legacy key while it is set.
 
 ### Deprecated
 - Config key `laravelDatabaseEncryption`: a published `config/laravelDatabaseEncryption.php` is still merged on
-  top of `database-encryption` at boot. Removed in the next major. Runtime `config([...])` writes must use the
-  new key. See README "Upgrading".
+  top of `database-encryption` at boot, and runtime `config(['laravelDatabaseEncryption.*' => ...])` writes
+  after boot (e.g. a per-tenant `encrypt_key`) are still honoured. Removed in the next major. See README
+  "Upgrading".
 
 ## [2.1.0] - 2026-12-26
 

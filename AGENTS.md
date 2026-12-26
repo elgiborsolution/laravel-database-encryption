@@ -52,8 +52,9 @@ Routes: none.
 ## Config
 
 `config/database-encryption.php` (config key `database-encryption`). Deprecated: a published
-`config/laravelDatabaseEncryption.php` (key `laravelDatabaseEncryption`) is merged on top at boot until the next major;
-the package reads only `database-encryption.*`.
+`config/laravelDatabaseEncryption.php` (key `laravelDatabaseEncryption`) is merged on top at boot until the next major.
+Settings are read via `Encrypter::config($key, $default)`: the legacy key wins while set (also runtime writes
+after boot, e.g. per-tenant `encrypt_key`), else `database-encryption.*`. Never read the config keys directly.
 
 | Key | Meaning |
 |---|---|

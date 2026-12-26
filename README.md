@@ -255,9 +255,11 @@ in the next major version:
 
 * A published `config/laravelDatabaseEncryption.php` still works: at boot its values are merged on top of
   `database-encryption`. To migrate, rename the file to `config/database-encryption.php` (contents unchanged).
-* The package reads only `database-encryption.*`. Code that changes the config **at runtime, after boot**
-  (e.g. `config(['laravelDatabaseEncryption.enable_encryption' => false])` in a test or job) must use the new
-  key: `config(['database-encryption.enable_encryption' => false])`.
+* Runtime changes keep working with either key. Every setting is read through `Encrypter::config()`: while
+  the old key `laravelDatabaseEncryption.<setting>` is set (old published file, or
+  `config(['laravelDatabaseEncryption.encrypt_key' => ...])` after boot, e.g. a per-tenant key) it wins;
+  otherwise `database-encryption.<setting>` is used. So if you still have the old file published, a runtime
+  write to the new key is ignored: write the old key, or rename the file first.
 * Code that reads `config('laravelDatabaseEncryption.*')` itself gets values only if the old file is
   published; switch it to `database-encryption.*`.
 

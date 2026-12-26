@@ -68,6 +68,18 @@ class Encrypter
     }
 
     /**
+     * Package setting. The deprecated key `laravelDatabaseEncryption` wins while it is set, so runtime
+     * config(['laravelDatabaseEncryption.*' => ...]) after boot (e.g. a per-tenant encrypt_key) keeps working.
+     * Removed with the legacy key in the next major.
+     */
+    public static function config(string $key, mixed $default = null): mixed
+    {
+        return config()->has('laravelDatabaseEncryption.'.$key)
+            ? config('laravelDatabaseEncryption.'.$key)
+            : config('database-encryption.'.$key, $default);
+    }
+
+    /**
      * Get the derived encryption key.
      *
      * Legacy derivation (first 16 hex chars of sha256) is kept so existing
@@ -77,7 +89,7 @@ class Encrypter
      */
     public static function getKey()
     {
-        $key = config('database-encryption.encrypt_key');
+        $key = self::config('encrypt_key');
 
         if ($key === null || $key === '') {
             throw new EncryptException('No encryption key configured (database-encryption.encrypt_key / APP_KEY).');
@@ -97,14 +109,14 @@ class Encrypter
 
     private static function indexKey(): string
     {
-        $raw = (string) config('database-encryption.index_key');
+        $raw = (string) self::config('index_key');
         $key = self::decodeKey($raw);
 
         if (strlen($key) < 32) {
             throw new EncryptException('Encryption v2 needs database-encryption.index_key (DB_ENCRYPTION_INDEX_KEY) of at least 32 bytes.');
         }
 
-        foreach ([config('app.key'), config('database-encryption.encrypt_key')] as $other) {
+        foreach ([config('app.key'), self::config('encrypt_key')] as $other) {
             if ($other !== null && $other !== '' && ($raw === $other || $key === self::decodeKey((string) $other))) {
                 throw new EncryptException('DB_ENCRYPTION_INDEX_KEY must differ from APP_KEY and the encryption key.');
             }
@@ -129,6 +141,6 @@ class Encrypter
 
     private static function method(): string
     {
-        return config('database-encryption.encrypt_method', 'aes-128-ecb');
+        return self::config('encrypt_method', 'aes-128-ecb');
     }
 }

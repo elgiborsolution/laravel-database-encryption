@@ -3,7 +3,7 @@
 > Laravel package that transparently encrypts Eloquent model attributes listed in `$encryptable` via the `EncryptedAttribute` trait, with `whereEncrypted` search and `unique_encrypted` / `exists_encrypted` validation rules. v2 (recommended) uses Laravel Crypt plus an HMAC-SHA256 blind index column and works on any database; v1 (legacy default) uses AES-128-ECB searchable in MySQL.
 
 - No routes, no permissions, no events, no migrations.
-- Config key: `database-encryption` (file `config/database-encryption.php`); publish tag `database-encryption-config`. Deprecated key `laravelDatabaseEncryption` (old published file) is still merged on top at boot.
+- Config key: `database-encryption` (file `config/database-encryption.php`); publish tag `database-encryption-config`. Deprecated key `laravelDatabaseEncryption` (old published file) is still honoured (merged at boot; runtime writes to it win via `Encrypter::config()`).
 - Commands: `encryptable:encryptModel`, `encryptable:decryptModel`, `encryptable:migrateToV2`.
 
 ## Docs
