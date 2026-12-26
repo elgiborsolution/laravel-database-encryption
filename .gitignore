@@ -9,3 +9,5 @@ src/Providers/.DS_Store
 composer.lock
 .phpunit.result.cache
 .phpunit.cache
+
+.phpstan.cache/

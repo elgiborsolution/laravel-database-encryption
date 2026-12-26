@@ -10,7 +10,8 @@
         }
     ],
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
+        "elgibor-solution/laravel-support": "^1.1",
         "illuminate/console": "^12.0|^13.0",
         "illuminate/contracts": "^12.0|^13.0",
         "illuminate/database": "^12.0|^13.0",
@@ -29,6 +30,7 @@
         }
     },
     "require-dev": {
+        "larastan/larastan": "^3.0",
         "orchestra/testbench": "^10.0|^11.0",
         "phpunit/phpunit": "^11.5|^12.0"
     },
@@ -41,7 +43,11 @@
     },
     "scripts": {
         "test": "phpunit",
-        "test-f": "phpunit --filter"
+        "test-f": "phpunit --filter",
+        "analyse": "phpstan analyse --memory-limit=1G"
+    },
+    "scripts-descriptions": {
+        "analyse": "PHPStan level 5 (with baseline)"
     },
     "config": {
         "sort-packages": true

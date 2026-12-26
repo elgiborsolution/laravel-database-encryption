@@ -26,7 +26,7 @@ class EncryptionV2Test extends TestCase
 
         $this->assertSame('Jane@Example.com', Crypt::decryptString($raw->email));
         $this->assertNotSame($raw->email, $user->encryptAttribute('Jane@Example.com')); // random IV
-        $this->assertSame(hash_hmac('sha256', "test_users_v2.email\0jane@example.com", base64_decode(substr(config('laravelDatabaseEncryption.index_key'), 7))), $raw->email_bidx);
+        $this->assertSame(hash_hmac('sha256', "test_users_v2.email\0jane@example.com", base64_decode(substr(config('database-encryption.index_key'), 7))), $raw->email_bidx);
         $this->assertSame('Jane@Example.com', $user->fresh()->email);
         $this->assertArrayNotHasKey('email_bidx', $user->fresh()->toArray());
         $this->assertSame('Jane@Example.com', $user->fresh()->toArray()['email']);
@@ -93,7 +93,7 @@ class EncryptionV2Test extends TestCase
     public function table_form_rules_detect_v2_from_the_bidx_column_regardless_of_config_version()
     {
         $this->makeUser();
-        config(['laravelDatabaseEncryption.version' => 1]);
+        config(['database-encryption.version' => 1]);
 
         $this->assertTrue(validator(['email' => 'jane@example.com'], ['email' => 'unique_encrypted:test_users_v2,email'])->fails());
         $this->assertFalse(validator(['email' => 'jane@example.com'], ['email' => 'exists_encrypted:test_users_v2,email'])->fails());
@@ -147,7 +147,7 @@ class EncryptionV2Test extends TestCase
     #[Test]
     public function index_key_equal_to_app_key_is_refused()
     {
-        config(['laravelDatabaseEncryption.index_key' => config('app.key')]);
+        config(['database-encryption.index_key' => config('app.key')]);
 
         $this->expectException(EncryptException::class);
         $this->expectExceptionMessage('must differ');
@@ -157,7 +157,7 @@ class EncryptionV2Test extends TestCase
     #[Test]
     public function a_missing_or_short_index_key_throws()
     {
-        config(['laravelDatabaseEncryption.index_key' => 'too-short']);
+        config(['database-encryption.index_key' => 'too-short']);
 
         $this->expectException(EncryptException::class);
         $this->makeUser();

@@ -20,7 +20,7 @@
 ## Requirements
 
 * Laravel: 12.x or 13.x (use 1.x for older Laravel versions)
-* PHP: >= 8.2
+* PHP: >= 8.3
 * Encryption v2 (recommended): any database Laravel supports.
 * Encryption v1 (legacy): MySQL 5.7+/8.x (or MariaDB with `FROM_BASE64`/`AES_DECRYPT`) for `whereEncrypted`,
   `orWhereEncrypted`, `orderByEncrypted`, `unique_encrypted` and `exists_encrypted`.
@@ -154,14 +154,38 @@ The service provider is auto-discovered.
 ### Step 2: Publish the config (optional)
 
 ```bash
-php artisan vendor:publish --tag=database-encryption-config
+php artisan database-encryption:install            # add --force to overwrite an existing file
+# same as: php artisan vendor:publish --tag=database-encryption-config
 ```
 
-This writes `config/laravelDatabaseEncryption.php`. The old generic `--tag=config` still works but is
-deprecated and will be removed in the next major version.
+This writes `config/database-encryption.php` and prints the next steps (`DB_ENCRYPTION_VERSION`,
+`DB_ENCRYPTION_INDEX_KEY`, `encryptable:migrateToV2` for v1 data). It never edits `.env` or migrates.
 
 The package has no migrations: you add the encrypted `TEXT` columns (and `<column>_bidx` columns for v2)
 in your own migrations.
+
+## Configuration
+
+`config/database-encryption.php` (config key `database-encryption`):
+
+| Key | Env | Meaning |
+|---|---|---|
+| `enable_encryption` | | Global switch (read on every access). |
+| `version` | `DB_ENCRYPTION_VERSION` (default 1) | Default format for models without `$encryptionVersion`. |
+| `index_key` | `DB_ENCRYPTION_INDEX_KEY` | v2 blind index secret, 32+ bytes, different from `APP_KEY`. |
+| `encrypt_method` | | v1 cipher (`aes-128-ecb`). |
+| `encrypt_key` | `APP_KEY` | v1 key source. |
+
+A leftover `config/laravelDatabaseEncryption.php` (2.x name) makes the app fail with
+`LegacyConfigException` instead of silently ignoring a custom key: see [UPGRADE.md](UPGRADE.md).
+
+## Permissions
+
+None. The package registers no routes.
+
+## Events
+
+None.
 
 ## Usage
 
@@ -244,25 +268,20 @@ php artisan encryptable:decryptModel 'App\User'
       $validator = validator(['email'=>'foo@bar.com'], ['email'=>'unique_encrypted:users,email']);
     ```
 
+## Testing
+
+```bash
+composer test                     # SQLite; v1 search tests are skipped
+DB_CONNECTION=mysql composer test # adds the MySQL AES_DECRYPT tests (see tests/TestCase.php)
+```
+
+In your app, test with the real trait: set a real `APP_KEY` and, for v2, `database-encryption.index_key`.
+
 ## Upgrading
 
-### From 1.x to 2.0
-
-Existing models stay on v1 unless you opt in. Moving to v2 is optional and described in
-"Migrating existing v1 data to v2".
-
-* Requires PHP 8.2+ and Laravel 12 or 13.
-* Stored data is unchanged: 2.0 reads and writes the same ciphertext as 1.x. No data migration needed.
-* Encryption/decryption failures now throw (`Illuminate\Contracts\Encryption\EncryptException` /
-  `DecryptException`) instead of silently storing or returning a wrong value. Reading a plaintext
-  value from an `$encryptable` column now throws: run `php artisan encryptable:encryptModel` on
-  legacy tables first.
-* A missing `encrypt_key` (defaults to `APP_KEY`) now throws instead of encrypting with an empty key.
-* The trait no longer defines a constructor, so `new Model([...])`, `fill()` and other traits'
-  initializers work. `config('laravelDatabaseEncryption.enable_encryption')` is read on each access.
-* `whereEncrypted`/`orWhereEncrypted` only accept `=`, `!=`, `<>`, `like`, `not like`;
-  `orderByEncrypted` only `asc`/`desc`; column/table names must be plain identifiers
-  (`table.column` is allowed and is now quoted as two identifiers).
+3.0 renames the config file/key to `config/database-encryption.php` / `database-encryption`, removes the
+`config` publish tag, and requires PHP 8.3+. Stored data is unchanged. Step-by-step guide (also 1.x to 2.0):
+[UPGRADE.md](UPGRADE.md).
 
 ## Frequently Asked Question
 #### Can I search encrypted data?

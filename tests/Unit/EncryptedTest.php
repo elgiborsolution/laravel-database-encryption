@@ -206,7 +206,7 @@ class EncryptedTest extends TestCase
     #[Test]
     public function it_throws_instead_of_storing_plaintext_when_no_key_is_configured()
     {
-        config(['laravelDatabaseEncryption.encrypt_key' => null]);
+        config(['database-encryption.encrypt_key' => null]);
 
         $this->expectException(EncryptException::class);
         new TestUser(['name' => 'secret']);
@@ -216,7 +216,7 @@ class EncryptedTest extends TestCase
     public function it_still_decrypts_ciphertext_written_by_previous_versions()
     {
         // aes-128-ecb, key = substr(sha256(APP_KEY), 0, 16): the v1 on-disk format.
-        $legacy = openssl_encrypt('foo@bar.com', 'aes-128-ecb', substr(hash('sha256', config('laravelDatabaseEncryption.encrypt_key')), 0, 16), 0, '');
+        $legacy = openssl_encrypt('foo@bar.com', 'aes-128-ecb', substr(hash('sha256', config('database-encryption.encrypt_key')), 0, 16), 0, '');
 
         $this->assertSame('foo@bar.com', Encrypter::decrypt($legacy));
     }
