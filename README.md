@@ -216,6 +216,13 @@ php artisan encryptable:encryptModel 'App\User'
 php artisan encryptable:decryptModel 'App\User'
 ```
 
+ All three commands (`encryptModel`, `decryptModel`, `migrateToV2`) run on the model's database
+ connection; pass `--connection=<name>` to use another one.
+
+ The commands track progress in an `encrypted` flag column (created on first run). Eloquent sets
+ `encrypted = 1` on create, and on update only when every encrypted value of the row is rewritten.
+ `encryptModel` keeps values that are already ciphertext, so re-running it never encrypts twice.
+
  Note: You must implement first the `Encryptable` trait and set `$encryptable` attributes
 
 ### Exists and Unique Validation Rules

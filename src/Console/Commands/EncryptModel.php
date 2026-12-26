@@ -8,8 +8,6 @@ namespace ESolution\DBEncryption\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 class EncryptModel extends Command
 {
@@ -18,7 +16,7 @@ class EncryptModel extends Command
      *
      * @var string
      */
-    protected $signature = 'encryptable:encryptModel {model}';
+    protected $signature = 'encryptable:encryptModel {model} {--connection= : Database connection (default: the model\'s connection)}';
 
     /**
      * The console command description.
@@ -59,7 +57,7 @@ class EncryptModel extends Command
                         $attributes = $this->getEncryptedAttributes($record);
 
                         $update_id =  "{$record->{$pk_id}}";
-                        DB::table($table)->where($pk_id, $update_id)->update($attributes);
+                        $this->model->getConnection()->table($table)->where($pk_id, $update_id)->update($attributes);
                         $bar->advance();
                         $record = null;
                         $attributes = null;
@@ -81,7 +79,8 @@ class EncryptModel extends Command
         foreach ($this->attributes as $attribute) {
             $raw = $record->getOriginal($attribute);
             // if (!str_contains($raw, $record->encrypter()->getPrefix())) {
-                $encryptedFields += $this->model->encryptedColumns($attribute, $raw); // v2 also fills <attribute>_bidx
+                // rows written by Eloquent before the flag was maintained are already ciphertext: don't encrypt twice
+                $encryptedFields += $this->model->encryptedColumns($attribute, $this->model->plaintextOf($raw)); // v2 also fills <attribute>_bidx
             // }
         }
         return $encryptedFields;
@@ -90,9 +89,10 @@ class EncryptModel extends Command
     private function validateHasEncryptedColumn($model)
     {
         $table = $model->getTable();
-        if (! Schema::hasColumn($table, 'encrypted')) {
+        $schema = $model->getConnection()->getSchemaBuilder();
+        if (! $schema->hasColumn($table, 'encrypted')) {
             $this->comment('Creating encrypted column');
-            Schema::table($table, function (Blueprint $table) {
+            $schema->table($table, function (Blueprint $table) {
                 $table->tinyInteger('encrypted')->default(0);
             });
         }
@@ -108,6 +108,9 @@ class EncryptModel extends Command
         if (!class_exists($class))
             throw new \Exception("Class {$class} does not exists");
         $model = new $class();
+        if ($connection = $this->option('connection')) {
+            $model->setConnection($connection);
+        }
         $this->validateHasEncryptedColumn($model);
         return $model;
     }

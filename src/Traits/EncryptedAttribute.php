@@ -18,14 +18,69 @@ trait EncryptedAttribute {
      */
     public static $enableEncryption = true;
 
+    /** @var \WeakMap<\Illuminate\Database\Connection, array<string, bool>> table => has an `encrypted` flag column */
+    protected static $encryptedFlagColumns;
+
+    public static function bootEncryptedAttribute(): void
+    {
+        // Keep the commands' `encrypted` flag in sync, but only when this save leaves the whole row encrypted:
+        // flagging a partially written row would make encryptModel skip its remaining plaintext columns.
+        static::creating(function ($model) {
+            if ($model->encryptionActive() && $model->hasEncryptedFlagColumn()) {
+                $model->attributes['encrypted'] = 1;
+            }
+        });
+        static::updating(function ($model) {
+            if ($model->encryptionActive() && $model->writesEveryEncryptedValue() && $model->hasEncryptedFlagColumn()) {
+                $model->attributes['encrypted'] = 1;
+            }
+        });
+    }
+
+    /**
+     * True when every encryptable attribute holding a value is (re)written encrypted by this save.
+     */
+    protected function writesEveryEncryptedValue(): bool
+    {
+        foreach ($this->getEncryptableAttributes() as $key) {
+            if (! array_key_exists($key, $this->attributes)) {
+                return false; // not loaded: unknown state
+            }
+            $value = $this->attributes[$key];
+            if (! is_null($value) && $value !== '' && ! $this->isDirty($key)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function encryptionActive(): bool
+    {
+        return static::$enableEncryption && config('laravelDatabaseEncryption.enable_encryption', true);
+    }
+
+    protected function hasEncryptedFlagColumn(): bool
+    {
+        $connection = $this->getConnection();
+        $cache = static::$encryptedFlagColumns ??= new \WeakMap();
+        $tables = $cache[$connection] ?? [];
+
+        if (! isset($tables[$this->getTable()])) {
+            $tables[$this->getTable()] = $connection->getSchemaBuilder()->hasColumn($this->getTable(), 'encrypted');
+            $cache[$connection] = $tables;
+        }
+
+        return $tables[$this->getTable()];
+    }
+
      /**
      * @param $key
      * @return bool
      */
     public function isEncryptable($key)
     {
-        return static::$enableEncryption
-            && config('laravelDatabaseEncryption.enable_encryption', true)
+        return $this->encryptionActive()
             && in_array($key, $this->getEncryptableAttributes(), true);
     }
 
@@ -147,6 +202,26 @@ trait EncryptedAttribute {
         }
 
         return $columns;
+    }
+
+    /**
+     * The plaintext of $value if it is already ciphertext this model can decrypt, otherwise $value itself.
+     * v1 (unauthenticated ECB) only counts as ciphertext when it decrypts to valid UTF-8.
+     * For trusted stored values only (encryptModel): never apply to user input, that would be a decryption oracle.
+     */
+    public function plaintextOf($value)
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        try {
+            $plain = $this->decryptAttribute($value);
+        } catch (DecryptException $e) {
+            return $value;
+        }
+
+        return mb_check_encoding($plain, 'UTF-8') ? $plain : $value;
     }
 
     public function blindIndex($key, $value): string

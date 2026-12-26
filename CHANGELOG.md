@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.1] - 2026-12-26
+
+### Fixed
+- `encryptable:encryptModel` no longer double-encrypts rows that were written through Eloquent before the
+  `encrypted` flag was set: values that are already this package's ciphertext are kept (v2 blind index is
+  computed from the plaintext). Values assigned through the model are always encrypted as given.
+- Eloquent sets the `encrypted` flag column to `1` (when the table has it) on create, and on update only when
+  every encryptable value in the row is rewritten by that save, so partially updated rows are not skipped
+  by `encryptModel`.
+- `encryptable:encryptModel` / `encryptable:decryptModel` read, write and alter the schema on the model's
+  connection; previously updates and the `encrypted` column check went to the default connection.
+
+### Added
+- `--connection` option on `encryptable:encryptModel`, `encryptable:decryptModel` and
+  `encryptable:migrateToV2` (default: the model's connection).
+
 ## [2.0.0] - 2026-12-25
 
 ### Security
