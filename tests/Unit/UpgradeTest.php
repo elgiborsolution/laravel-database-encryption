@@ -130,6 +130,24 @@ class UpgradeTest extends TestCase
     }
 
     #[Test]
+    public function only_this_packages_install_command_warns(): void
+    {
+        config(['laravelDatabaseEncryption' => self::OLD_FILE]);
+        Log::spy();
+        $this->bootProviderAgain(console: true, command: 'database-encryption:install');
+        Log::shouldHaveReceived('warning')->once();
+
+        foreach (['other:install', 'route:cache'] as $command) {
+            try {
+                $this->bootProviderAgain(console: true, command: $command);
+                $this->fail("expected LegacyConfigException in {$command}");
+            } catch (LegacyConfigException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    #[Test]
     public function a_missing_key_never_falls_back_to_app_key(): void
     {
         // e.g. a config cache built before the upgrade: the new key is absent.

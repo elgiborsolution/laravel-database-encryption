@@ -13,7 +13,7 @@ See [UPGRADE.md](UPGRADE.md). Stored data is unchanged (same ciphertext, keys an
   instead of being ignored, so a custom `encrypt_key` is never silently replaced by `APP_KEY`. Every key read
   also throws while that key is set (runtime `config([...])` writes, maintenance commands).
 - Removed the deprecated `config` publish tag; use `database-encryption-config`.
-- Requires PHP ^8.3 and `elgibor-solution/laravel-support` ^1.0.
+- Requires PHP ^8.3 and `elgibor-solution/laravel-support` ^1.1.
 
 ### Added
 - `database-encryption:install {--force}` command.

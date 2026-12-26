@@ -11,7 +11,7 @@
     ],
     "require": {
         "php": "^8.3",
-        "elgibor-solution/laravel-support": "^1.0",
+        "elgibor-solution/laravel-support": "^1.1",
         "illuminate/console": "^12.0|^13.0",
         "illuminate/contracts": "^12.0|^13.0",
         "illuminate/database": "^12.0|^13.0",

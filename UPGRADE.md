@@ -2,7 +2,7 @@
 
 ## From 2.x to 3.0
 
-Requires elgibor-solution/laravel-support ^1.0 (installed automatically), PHP ^8.3, Laravel 12 or 13.
+Requires elgibor-solution/laravel-support ^1.1 (installed automatically), PHP ^8.3, Laravel 12 or 13.
 Stored data is unchanged: 3.0 reads and writes exactly the same ciphertext and blind indexes as 2.x
 (same keys, same derivation). Env variable names are unchanged.
 

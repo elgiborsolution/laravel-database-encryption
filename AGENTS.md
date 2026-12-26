@@ -11,7 +11,7 @@ php artisan database-encryption:install   # optional; writes config/database-enc
 ```
 
 - Provider `ESolution\DBEncryption\Providers\DBEncryptionServiceProvider` is auto-discovered.
-- Publish tag: `database-encryption-config`. Requires `elgibor-solution/laravel-support` ^1.0 (`LegacyConfig`, `InstallsPackage`).
+- Publish tag: `database-encryption-config`. Requires `elgibor-solution/laravel-support` ^1.1 (`LegacyConfig`, `InstallsPackage`).
 - No migrations ship with the package. The app's own migrations make encrypted columns `TEXT` and, for v2,
   add `<column>_bidx` (`string(64)`, nullable, unique or indexed).
 - Env: `APP_KEY` (v1 key default and v2 `Crypt` key), `DB_ENCRYPTION_VERSION` (1 default, 2 recommended),

@@ -71,6 +71,8 @@ class DBEncryptionServiceProvider extends ServiceProvider
      */
     public function register()
     {
+        // Only this package's install command (and the generic maintenance commands) may boot with the old key.
+        LegacyConfig::installCommand('laravelDatabaseEncryption', 'database-encryption:install');
         $this->mergeConfigFrom(__DIR__.'/../Config/config.php', 'database-encryption');
         $this->app->scoped(BlindIndexGuard::class);
     }
