@@ -81,6 +81,54 @@ class UpgradeTest extends TestCase
         Log::shouldHaveReceived('warning')->times(3);
     }
 
+    /** Every key read refuses the old key, so runtime writes (2.x tenant middleware) never encrypt with APP_KEY. */
+    private function assertEveryKeyReadThrows(): void
+    {
+        foreach ([
+            fn () => Encrypter::encrypt('foo@bar.com'),
+            fn () => Encrypter::decrypt('9izrRdXMEWoCcxpQfxXFKg=='),
+            fn () => Encrypter::getKey(),
+            fn () => Encrypter::blindIndex('test_users_v2', 'email', 'jane@example.com'),
+        ] as $i => $read) {
+            try {
+                $read();
+                $this->fail("key read #{$i} did not throw");
+            } catch (LegacyConfigException $e) {
+                $this->assertStringContainsString('laravelDatabaseEncryption', $e->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    public function a_runtime_write_to_the_old_key_after_boot_throws_on_every_key_read(): void
+    {
+        config(['laravelDatabaseEncryption.encrypt_key' => 'golden-2x-key']);
+
+        $this->assertEveryKeyReadThrows();
+    }
+
+    #[Test]
+    public function maintenance_commands_warn_at_boot_but_still_refuse_to_encrypt(): void
+    {
+        config(['laravelDatabaseEncryption' => self::OLD_FILE]);
+        Log::spy();
+
+        foreach (['package:discover', 'database-encryption:install'] as $command) {
+            $property = new \ReflectionProperty($this->app, 'isRunningInConsole');
+            $before = [$property->getValue($this->app), $_SERVER['argv'] ?? null];
+            $property->setValue($this->app, true);
+            $_SERVER['argv'] = ['artisan', $command];
+            try {
+                (new DBEncryptionServiceProvider($this->app))->boot();
+                $this->assertEveryKeyReadThrows();
+            } finally {
+                $property->setValue($this->app, $before[0]);
+                $_SERVER['argv'] = $before[1];
+            }
+        }
+        Log::shouldHaveReceived('warning')->times(2);
+    }
+
     #[Test]
     public function a_missing_key_never_falls_back_to_app_key(): void
     {

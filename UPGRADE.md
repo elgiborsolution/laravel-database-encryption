@@ -22,7 +22,15 @@ and every read in your code:
 + config('database-encryption.version')
 ```
 
-Then rebuild the config cache (`php artisan config:clear` or `config:cache`).
+Every runtime write must use the new key too, e.g. in middleware or tenancy bootstrappers:
+
+```diff
+- config(['laravelDatabaseEncryption.encrypt_key' => $tenant->key]);
++ config(['database-encryption.encrypt_key' => $tenant->key]);
+```
+
+Then run `php artisan config:clear`, then `php artisan config:cache` (`config:cache` on top of a stale cache
+throws).
 
 As long as `config('laravelDatabaseEncryption')` is still set (old file, or a config cache built before the
 upgrade), the app throws `ElgiborSolution\Support\Exceptions\LegacyConfigException` on HTTP requests,
@@ -30,7 +38,10 @@ queue workers, `encryptable:*` commands, `migrate`, `route:cache` and `config:ca
 ignoring it would silently replace a custom `encrypt_key` with the `APP_KEY` default and write data you
 cannot read with your real key. Only maintenance commands (`package:discover`, `vendor:publish`,
 `config:clear`, `cache:clear`, `optimize:clear`, `route:clear`, `about`, `list`, `help`,
-`database-encryption:install`) warn, so you can fix the app.
+`database-encryption:install`) warn at boot, so you can fix the app. Independently of boot, every key read
+(encrypt, decrypt, `whereEncrypted`, blind index) throws `LegacyConfigException` while
+`config('laravelDatabaseEncryption')` is set, including after a runtime `config([...])` write and inside
+maintenance commands.
 
 ### Publish tag
 

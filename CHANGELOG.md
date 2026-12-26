@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 See [UPGRADE.md](UPGRADE.md). Stored data is unchanged (same ciphertext, keys and blind indexes).
 - Config file/key renamed `laravelDatabaseEncryption` → `database-encryption` (`config/database-encryption.php`).
   A leftover `laravelDatabaseEncryption` key throws `LegacyConfigException` (only maintenance commands warn)
-  instead of being ignored, so a custom `encrypt_key` is never silently replaced by `APP_KEY`.
+  instead of being ignored, so a custom `encrypt_key` is never silently replaced by `APP_KEY`. Every key read
+  also throws while that key is set (runtime `config([...])` writes, maintenance commands).
 - Removed the deprecated `config` publish tag; use `database-encryption-config`.
 - Requires PHP ^8.3 and `elgibor-solution/laravel-support` ^1.0.
 

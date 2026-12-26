@@ -5,6 +5,7 @@
  */
 namespace ESolution\DBEncryption;
 
+use ElgiborSolution\Support\Exceptions\LegacyConfigException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Encryption\EncryptException;
 use Illuminate\Database\Grammar;
@@ -77,6 +78,7 @@ class Encrypter
      */
     public static function getKey()
     {
+        self::refuseLegacyConfig();
         $key = config('database-encryption.encrypt_key');
 
         if ($key === null || $key === '') {
@@ -97,6 +99,7 @@ class Encrypter
 
     private static function indexKey(): string
     {
+        self::refuseLegacyConfig();
         $raw = (string) config('database-encryption.index_key');
         $key = self::decodeKey($raw);
 
@@ -111,6 +114,17 @@ class Encrypter
         }
 
         return $key;
+    }
+
+    /**
+     * Checked on every key read, not only at boot: a runtime write to the 2.x key (tenant middleware) or a
+     * maintenance command (boot only warns there) must never encrypt with the APP_KEY default.
+     */
+    private static function refuseLegacyConfig(): void
+    {
+        if (config('laravelDatabaseEncryption') !== null) {
+            throw new LegacyConfigException('elgibor-solution/laravel-database-encryption: config laravelDatabaseEncryption is set; move it to database-encryption (config file, config cache and runtime config([...]) writes; see UPGRADE.md). Refusing to encrypt with another key.');
+        }
     }
 
     private static function decodeKey(string $key): string
