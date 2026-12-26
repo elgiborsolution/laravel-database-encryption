@@ -18,14 +18,44 @@ trait EncryptedAttribute {
      */
     public static $enableEncryption = true;
 
+    /** @var \WeakMap<\Illuminate\Database\Connection, array<string, bool>> table => has an `encrypted` flag column */
+    protected static $encryptedFlagColumns;
+
+    public static function bootEncryptedAttribute(): void
+    {
+        static::saving(function ($model) {
+            if ($model->encryptionActive() && $model->hasEncryptedFlagColumn()) {
+                $model->attributes['encrypted'] = 1; // rows written by Eloquent are encrypted: keep the commands' flag in sync
+            }
+        });
+    }
+
+    public function encryptionActive(): bool
+    {
+        return static::$enableEncryption && config('laravelDatabaseEncryption.enable_encryption', true);
+    }
+
+    protected function hasEncryptedFlagColumn(): bool
+    {
+        $connection = $this->getConnection();
+        $cache = static::$encryptedFlagColumns ??= new \WeakMap();
+        $tables = $cache[$connection] ?? [];
+
+        if (! isset($tables[$this->getTable()])) {
+            $tables[$this->getTable()] = $connection->getSchemaBuilder()->hasColumn($this->getTable(), 'encrypted');
+            $cache[$connection] = $tables;
+        }
+
+        return $tables[$this->getTable()];
+    }
+
      /**
      * @param $key
      * @return bool
      */
     public function isEncryptable($key)
     {
-        return static::$enableEncryption
-            && config('laravelDatabaseEncryption.enable_encryption', true)
+        return $this->encryptionActive()
             && in_array($key, $this->getEncryptableAttributes(), true);
     }
 
@@ -140,6 +170,8 @@ trait EncryptedAttribute {
      */
     public function encryptedColumns($key, $value): array
     {
+        $value = $this->plaintextOf($value); // idempotent: re-assigning stored ciphertext must not encrypt it again
+
         $columns = [$key => $this->encryptAttribute($value)];
 
         if ($this->getEncryptionVersion() >= 2) {
@@ -147,6 +179,25 @@ trait EncryptedAttribute {
         }
 
         return $columns;
+    }
+
+    /**
+     * The plaintext of $value if it is already ciphertext this model can decrypt, otherwise $value itself.
+     * v1 (unauthenticated ECB) only counts as ciphertext when it decrypts to valid UTF-8.
+     */
+    public function plaintextOf($value)
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        try {
+            $plain = $this->decryptAttribute($value);
+        } catch (DecryptException $e) {
+            return $value;
+        }
+
+        return mb_check_encoding($plain, 'UTF-8') ? $plain : $value;
     }
 
     public function blindIndex($key, $value): string

@@ -12,7 +12,7 @@ use Illuminate\Database\Schema\Blueprint;
  */
 class MigrateModelToV2 extends Command
 {
-    protected $signature = 'encryptable:migrateToV2 {model} {--chunk=200}';
+    protected $signature = 'encryptable:migrateToV2 {model} {--chunk=200} {--connection= : Database connection (default: the model\'s connection)}';
 
     protected $description = 'Migrate a model\'s encrypted columns to encryption v2 (Crypt + blind index)';
 
@@ -27,6 +27,9 @@ class MigrateModelToV2 extends Command
         }
 
         $model = new $class();
+        if ($connection = $this->option('connection')) {
+            $model->setConnection($connection);
+        }
 
         if ($model->getEncryptionVersion() < 2) {
             $this->error("Set `protected \$encryptionVersion = 2;` on {$class} first.");

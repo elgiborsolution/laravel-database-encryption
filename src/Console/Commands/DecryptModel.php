@@ -8,8 +8,6 @@ namespace ESolution\DBEncryption\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 class DecryptModel extends Command
 {
@@ -18,7 +16,7 @@ class DecryptModel extends Command
      *
      * @var string
      */
-    protected $signature = 'encryptable:decryptModel {model}';
+    protected $signature = 'encryptable:decryptModel {model} {--connection= : Database connection (default: the model\'s connection)}';
 
     /**
      * The console command description.
@@ -58,7 +56,7 @@ class DecryptModel extends Command
                     $record->timestamps = false;
                     $attributes = $this->getDecryptedAttributes($record);
                     $update_id =  "{$record->{$pk_id}}";
-                    DB::table($table)->where($pk_id, $update_id)->update($attributes);
+                    $this->model->getConnection()->table($table)->where($pk_id, $update_id)->update($attributes);
                     $bar->advance();
                     $record = null;
                     $attributes = null;
@@ -92,9 +90,10 @@ class DecryptModel extends Command
     private function validateHasEncryptedColumn($model)
     {
         $table = $model->getTable();
-        if (! Schema::hasColumn($table, 'encrypted')) {
+        $schema = $model->getConnection()->getSchemaBuilder();
+        if (! $schema->hasColumn($table, 'encrypted')) {
             $this->comment('Creating encrypted column');
-            Schema::table($table, function (Blueprint $table) {
+            $schema->table($table, function (Blueprint $table) {
                 $table->tinyInteger('encrypted')->default(0);
             });
         }
@@ -110,6 +109,9 @@ class DecryptModel extends Command
         if (!class_exists($class))
             throw new \Exception("Class {$class} does not exists");
         $model = new $class();
+        if ($connection = $this->option('connection')) {
+            $model->setConnection($connection);
+        }
         $this->validateHasEncryptedColumn($model);
         return $model;
     }
